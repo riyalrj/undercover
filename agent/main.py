@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from collections.abc import Iterator
 
 from dotenv import load_dotenv
@@ -17,13 +18,13 @@ from agent.tools import TITLES, claim_tools
 load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 # A claim takes about 12 of these: one for each model call and each round of tools.
 MAX_STEPS = 40
 
 
 def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+    """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default."""
     name = os.getenv("MODEL_NAME")
     return ChatOpenAI(
         model=name or DEFAULT_MODEL,
@@ -37,7 +38,9 @@ def steps(message: BaseMessage) -> Iterator[dict[str, str]]:
     """Turn a message from the run into the steps that the handlers see."""
     if isinstance(message, ToolMessage):
         title = TITLES.get(str(message.name), str(message.name))
-        yield {"title": f"{title}: result", "detail": message.text}
+        sections = re.findall(r"^## (.+)$", message.text, flags=re.M)
+        result = "; ".join(sections) or "result"
+        yield {"title": f"{title}: {result}", "detail": message.text}
     elif isinstance(message, AIMessage):
         if message.text:
             yield {"title": "Message", "detail": message.text}

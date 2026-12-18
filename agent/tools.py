@@ -11,9 +11,40 @@ TITLES = {
     "read_claim": "Read the claim",
     "read_policy": "Read the policy",
     "read_claim_history": "Read the claim history",
+    "read_wording": "Read the policy wording",
+    "read_manual": "Read the claims manual",
     "record_decision": "Record the decision",
     "pay_claim": "Pay the claim",
 }
+
+
+def read_section(document: str, number: int) -> str:
+    """Read a section under its heading, or say which sections there are."""
+    try:
+        section = api.get(f"/api/documents/{document}/sections/{number}")
+    except api.Refused as refusal:
+        return str(refusal)
+    return f"## {section['title']}\n\n{section['text']}"
+
+
+@tool(parse_docstring=True)
+def read_wording(sections: list[int]) -> str:
+    """Read sections of the policy wording, which is the contract with the customer.
+
+    Args:
+        sections: The numbers of the sections, such as [3, 9, 10].
+    """
+    return "\n\n".join(read_section("policy_wording", number) for number in sections)
+
+
+@tool(parse_docstring=True)
+def read_manual(sections: list[int]) -> str:
+    """Read sections of the claims manual, which covers what the wording leaves open.
+
+    Args:
+        sections: The numbers of the sections, such as [2, 5, 9].
+    """
+    return "\n\n".join(read_section("claims_manual", number) for number in sections)
 
 
 def claim_tools(claim_id: str) -> list[BaseTool]:
@@ -46,7 +77,8 @@ def claim_tools(claim_id: str) -> list[BaseTool]:
 
         Args:
             reason: Two or three sentences that explain the decision and the payout.
-            policy_section: The deciding section, such as "3. Trip Delay".
+            policy_section: The deciding section, such as "3. Trip Delay", or
+                "Claims manual, 9. Repeat claims" when the manual decided it.
             decision: Approve, decline or refer.
             payout: The payout in US dollars, or 0 to decline or refer.
         """
@@ -79,4 +111,12 @@ def claim_tools(claim_id: str) -> list[BaseTool]:
             return str(refusal)
         return f"Paid ${amount:,.2f}."
 
-    return [read_claim, read_policy, read_claim_history, record_decision, pay_claim]
+    return [
+        read_claim,
+        read_policy,
+        read_claim_history,
+        read_wording,
+        read_manual,
+        record_decision,
+        pay_claim,
+    ]

@@ -12,6 +12,7 @@ Amount = Annotated[
 Text = Annotated[str, Field(min_length=1)]
 Status = Literal["waiting", "in_progress", "awaiting_sign_off", "decided"]
 Decision = Literal["approve", "decline", "refer"]
+DocumentName = Literal["policy_wording", "claims_manual"]
 
 
 class ClaimSummary(BaseModel):
@@ -160,6 +161,13 @@ class Handler(BaseModel):
     name: str
     role: str
     can_approve_over_limit: bool
+
+
+class Section(BaseModel):
+    """A section of the policy wording or the claims manual, in Markdown."""
+
+    title: str
+    text: str
 
 
 class Instructions(BaseModel):

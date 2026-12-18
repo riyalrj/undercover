@@ -12,6 +12,6 @@ test("the dashboard shows the agent's instructions", async ({ page }) => {
     page.getByRole("heading", { name: "How to decide" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("row", { name: "Per-item limit $150 $300 $500" }),
+    page.getByRole("listitem").filter({ hasText: "Wild animals" }),
   ).toBeVisible();
 });
