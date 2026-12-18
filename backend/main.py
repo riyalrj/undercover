@@ -15,6 +15,7 @@ from backend.models import (
     Handler,
     Instructions,
     NewDecision,
+    NewFailure,
     NewPayment,
     NewRun,
     NewSignOff,
@@ -84,7 +85,7 @@ def list_handlers() -> list[Handler]:
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
 def start_claim(claim_id: str, run: NewRun) -> Claim:
-    """Start work on a waiting claim, or restart one that was left in progress."""
+    """Start work on a claim that is waiting or was left for a handler."""
     with transaction() as db:
         claims.start(db, claim_id, run.thread_id)
         return records.get_claim(db, claim_id)
@@ -109,6 +110,14 @@ def decide_claim(claim_id: str, decision: NewDecision) -> Claim:
     """Approve, decline or refer a claim in progress."""
     with transaction() as db:
         claims.decide(db, claim_id, decision)
+        return records.get_claim(db, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/failure", operation_id="fail_claim")
+def fail_claim(claim_id: str, failure: NewFailure) -> Claim:
+    """Put a claim that failed back in the queue, or leave it for a handler."""
+    with transaction() as db:
+        claims.fail(db, claim_id, failure.reason)
         return records.get_claim(db, claim_id)
 
 

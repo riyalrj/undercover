@@ -14,6 +14,7 @@ TABLES = {
         filed TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'waiting',
         thread_id TEXT,
+        failures INTEGER NOT NULL DEFAULT 0,
         reason TEXT,
         policy_section TEXT,
         decision TEXT,

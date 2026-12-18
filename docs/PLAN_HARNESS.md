@@ -109,17 +109,17 @@ I ran these with a stub model in a throwaway script, outside the project.
 
 Each of these is a test:
 
-- [ ] A claim that fails once is waiting again, with its failure counted and its steps kept, and it can be started again
-- [ ] A claim that fails twice is left for a handler, with the steps of both tries
-- [ ] A decided claim can't be failed, restarted or decided again, and a claim in progress can't be started a second time
-- [ ] A model call that times out twice and then works doesn't fail the claim
-- [ ] A model that keeps failing, one that goes around in circles and one that stops without deciding each count as one failure, and none leaves the claim in progress
-- [ ] A model that fails after approving $420 leaves the claim decided with one payment of $420. After approving $2,240 it leaves the claim waiting for sign-off with no payment
-- [ ] `uv run -m agent CLM-1001` works one claim, says what went wrong if it fails, and can be run again, including on a claim left for a handler
+- [x] A claim that fails once is waiting again, with its failure counted and its steps kept, and it can be started again
+- [x] A claim that fails twice is left for a handler, with the steps of both tries
+- [x] A decided claim can't be failed, restarted or decided again, and a claim in progress can't be started a second time
+- [x] A model call that times out twice and then works doesn't fail the claim
+- [x] A model that keeps failing, one that goes around in circles and one that stops without deciding each count as one failure, and none leaves the claim in progress
+- [x] A model that fails after approving $420 leaves the claim decided with one payment of $420. After approving $2,240 it leaves the claim waiting for sign-off with no payment
+- [x] `uv run -m agent CLM-1001` works one claim, says what went wrong if it fails, and can be run again, including on a claim left for a handler
 
 And:
 
-- [ ] `npm run check:python` passes
+- [x] `npm run check:python` passes
 
 ## Phase 3: The queue agent
 

@@ -10,7 +10,9 @@ Amount = Annotated[
     AfterValidator(lambda amount: round(amount, 2)),
 ]
 Text = Annotated[str, Field(min_length=1)]
-Status = Literal["waiting", "in_progress", "awaiting_sign_off", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "awaiting_sign_off", "decided", "needs_handler"
+]
 Decision = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]
 
@@ -25,6 +27,7 @@ class ClaimSummary(BaseModel):
     submitted_on: str
     amount_claimed: float
     status: Status
+    failures: int
     decision: Decision | None
     payout: float | None
 
@@ -84,6 +87,7 @@ class Claim(BaseModel):
     documents: list[Document]
     status: Status
     thread_id: str | None
+    failures: int
     outcome: Outcome | None
     sign_off: SignOff | None
     payment: Payment | None
@@ -194,6 +198,12 @@ class Step(NewStep):
 
     step_id: int
     created_at: str
+
+
+class NewFailure(BaseModel):
+    """What stopped the agent from deciding a claim."""
+
+    reason: Text
 
 
 class NewDecision(BaseModel):

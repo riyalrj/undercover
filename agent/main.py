@@ -4,9 +4,13 @@ import json
 import os
 import re
 from collections.abc import Iterator
+from textwrap import shorten
+from typing import Any
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_openai import ChatOpenAI
@@ -21,6 +25,10 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 # A claim takes about 12 of these: one for each model call and each round of tools.
 MAX_STEPS = 40
+# A failed model call is tried again after 4, 8, 16 and 32 seconds, which outlasts
+# a limit on requests per minute.
+RETRIES = 4
+RETRY_DELAY = 4.0
 
 
 def model() -> ChatOpenAI:
@@ -31,6 +39,15 @@ def model() -> ChatOpenAI:
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if name else "low",
+        timeout=120,
+        max_retries=0,
+    )
+
+
+def retries() -> ModelRetryMiddleware:
+    """Try a failed model call again, and raise the error if it keeps failing."""
+    return ModelRetryMiddleware(
+        max_retries=RETRIES, initial_delay=RETRY_DELAY, on_failure="error"
     )
 
 
@@ -49,6 +66,16 @@ def steps(message: BaseMessage) -> Iterator[dict[str, str]]:
             yield {"title": TITLES.get(call["name"], call["name"]), "detail": detail}
 
 
+def outcome(claim: dict[str, Any]) -> str:
+    """Describe the decision on a claim."""
+    decision = claim["outcome"]["decision"]
+    if decision != "approve":
+        return {"decline": "declined", "refer": "referred"}[decision]
+    approved = f"approved ${claim['outcome']['payout']:,.2f}"
+    paid = "paid" if claim["payment"] else "waiting for sign-off"
+    return f"{approved}, {paid}"
+
+
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     """Work one claim, report each step as it happens and return the final reply."""
     url = f"/api/claims/{claim_id}"
@@ -57,6 +84,7 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
         llm or model(),
         tools=claim_tools(claim_id),
         system_prompt=api.get("/api/instructions")["instructions"],
+        middleware=[retries()],
     )
     reply = ""
     for update in agent.stream(
@@ -70,3 +98,32 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
                     api.post(f"{url}/steps", step)
                 reply = message.text
     return reply
+
+
+def settle(claim_id: str, problem: str) -> str:
+    """Make sure a claim isn't left in progress or unpaid, and say how it ended."""
+    url = f"/api/claims/{claim_id}"
+    claim = api.get(url)
+    if claim["status"] == "in_progress":
+        claim = api.post(f"{url}/failure", {"reason": problem})
+        again = claim["status"] == "waiting"
+        ending = "back in the queue" if again else "left for a handler"
+        return f"{claim_id}: failed, {ending}. {problem}"
+    approved = claim["outcome"]["decision"] == "approve"
+    if approved and claim["status"] == "decided" and not claim["payment"]:
+        claim = api.post(f"{url}/payment", {"amount": claim["outcome"]["payout"]})
+        detail = "The agent approved this claim and stopped before paying it."
+        api.post(f"{url}/steps", {"title": "Paid automatically", "detail": detail})
+    return f"{claim_id}: {outcome(claim)}"
+
+
+def work(claim_id: str) -> str:
+    """Work one claim from a clean start, whatever goes wrong, and say how it ended."""
+    problem = "It finished without a decision."
+    try:
+        run(claim_id, str(uuid4()))
+    except api.Refused:
+        raise
+    except Exception as error:
+        problem = f"{type(error).__name__}: {shorten(str(error), 200)}"
+    return settle(claim_id, problem)

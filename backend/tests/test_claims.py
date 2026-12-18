@@ -33,6 +33,10 @@ def sign_off(client, handler_id="HND-01"):
     return client.post(f"{URL}/sign-off", json={"handler_id": handler_id})
 
 
+def fail(client, reason="TimeoutError: no reply"):
+    return client.post(f"{URL}/failure", json={"reason": reason})
+
+
 def claim(client):
     return client.get(URL).json()
 
@@ -48,15 +52,49 @@ def test_start(client):
     assert started["thread_id"] == "thread-1"
 
 
-def test_steps_are_kept_in_order_and_cleared_by_a_restart(client):
+def test_start_only_once(client):
+    start(client)
+    response = client.post(f"{URL}/start", json={"thread_id": "thread-2"})
+    assert_refused(response, "already in progress")
+    assert claim(client)["thread_id"] == "thread-1"
+
+
+def test_steps_are_kept_in_order(client):
     start(client)
     for title in ("Read the claim", "Read the policy"):
         step = {"title": title, "detail": "{}"}
         assert client.post(f"{URL}/steps", json=step).status_code == 201
     steps = client.get(f"{URL}/steps").json()
     assert [s["title"] for s in steps] == ["Read the claim", "Read the policy"]
+
+
+def test_a_failed_claim_is_tried_again_then_left_for_a_handler(client):
     start(client)
-    assert client.get(f"{URL}/steps").json() == []
+    client.post(f"{URL}/steps", json={"title": "First try", "detail": ""})
+    failed = fail(client).json()
+    assert (failed["status"], failed["failures"]) == ("waiting", 1)
+    assert start(client)["status"] == "in_progress"
+    client.post(f"{URL}/steps", json={"title": "Second try", "detail": ""})
+    failed = fail(client, "It finished without a decision.").json()
+    assert (failed["status"], failed["failures"]) == ("needs_handler", 2)
+    assert failed["outcome"] is None
+    steps = client.get(f"{URL}/steps").json()
+    assert [(s["title"], s["detail"]) for s in steps] == [
+        ("First try", ""),
+        ("Couldn't finish, so back in the queue", "TimeoutError: no reply"),
+        ("Second try", ""),
+        ("Couldn't finish, so left for a handler", "It finished without a decision."),
+    ]
+    assert start(client)["status"] == "in_progress"
+
+
+def test_only_a_claim_in_progress_can_fail(client):
+    assert_refused(fail(client), "in progress")
+    start(client)
+    decide(client, "approve", 420)
+    assert_refused(fail(client), "in progress")
+    assert claim(client)["status"] == "decided"
+    assert claim(client)["failures"] == 0
 
 
 def test_decide_needs_a_started_claim(client):

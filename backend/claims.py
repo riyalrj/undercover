@@ -1,4 +1,4 @@
-"""Work a claim: start it, decide it, pay it and sign it off.
+"""Work a claim: start it, decide it, pay it, sign it off, or record that it failed.
 
 Each function runs inside one transaction, so a rule and the write it protects
 can't be separated by another request.
@@ -12,6 +12,9 @@ from fastapi import HTTPException
 
 from backend.models import NewDecision, NewStep, Step
 from backend.records import claim_row, record
+
+# A claim that fails this many times is left for a handler.
+MAX_FAILURES = 2
 
 
 def now() -> str:
@@ -30,10 +33,12 @@ def approval_limit(db: sqlite3.Connection) -> float:
 
 
 def start(db: sqlite3.Connection, claim_id: str, thread_id: str) -> None:
-    """Start a waiting claim, or restart one that was left in progress."""
-    if claim_row(db, claim_id)["status"] not in {"waiting", "in_progress"}:
+    """Start a claim that is waiting or was left for a handler."""
+    status = claim_row(db, claim_id)["status"]
+    if status == "in_progress":
+        refuse("This claim is already in progress.")
+    if status not in {"waiting", "needs_handler"}:
         refuse("This claim has already been decided.")
-    db.execute("DELETE FROM steps WHERE claim_id = ?", (claim_id,))
     db.execute(
         "UPDATE claims SET status = 'in_progress', thread_id = ? WHERE claim_id = ?",
         (thread_id, claim_id),
@@ -46,6 +51,23 @@ def add_step(db: sqlite3.Connection, claim_id: str, step: NewStep) -> None:
     db.execute(
         "INSERT INTO steps (claim_id, title, detail, created_at) VALUES (?, ?, ?, ?)",
         (claim_id, step.title, step.detail, now()),
+    )
+
+
+def fail(db: sqlite3.Connection, claim_id: str, reason: str) -> None:
+    """Put a failed claim back in the queue, or leave it for a handler."""
+    claim = claim_row(db, claim_id)
+    if claim["status"] != "in_progress":
+        refuse("Only a claim in progress can fail.")
+    failures = claim["failures"] + 1
+    if failures < MAX_FAILURES:
+        status, title = "waiting", "Couldn't finish, so back in the queue"
+    else:
+        status, title = "needs_handler", "Couldn't finish, so left for a handler"
+    add_step(db, claim_id, NewStep(title=title, detail=reason))
+    db.execute(
+        "UPDATE claims SET status = ?, failures = ? WHERE claim_id = ?",
+        (status, failures, claim_id),
     )
 
 
