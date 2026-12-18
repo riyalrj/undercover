@@ -5,9 +5,21 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend import records
-from backend.database import connect, is_empty
-from backend.models import Claim, ClaimSummary, Customer, Handler, Policy
+from backend import claims, records
+from backend.database import connect, is_empty, transaction
+from backend.models import (
+    Claim,
+    ClaimSummary,
+    Customer,
+    Handler,
+    NewDecision,
+    NewPayment,
+    NewRun,
+    NewSignOff,
+    NewStep,
+    Policy,
+    Step,
+)
 from backend.seed import seed
 
 
@@ -65,3 +77,49 @@ def list_handlers() -> list[Handler]:
     """List the claims handlers."""
     with connect() as db:
         return records.list_handlers(db)
+
+
+@app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
+def start_claim(claim_id: str, run: NewRun) -> Claim:
+    """Start work on a waiting claim, or restart one that was left in progress."""
+    with transaction() as db:
+        claims.start(db, claim_id, run.thread_id)
+        return records.get_claim(db, claim_id)
+
+
+@app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
+def list_steps(claim_id: str) -> list[Step]:
+    """List the agent's steps on a claim, oldest first."""
+    with connect() as db:
+        return claims.list_steps(db, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/steps", operation_id="add_step", status_code=201)
+def add_step(claim_id: str, step: NewStep) -> None:
+    """Add a step to the record of the agent's work on a claim."""
+    with transaction() as db:
+        claims.add_step(db, claim_id, step)
+
+
+@app.post("/api/claims/{claim_id}/decision", operation_id="decide_claim")
+def decide_claim(claim_id: str, decision: NewDecision) -> Claim:
+    """Approve, decline or refer a claim in progress."""
+    with transaction() as db:
+        claims.decide(db, claim_id, decision)
+        return records.get_claim(db, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
+def pay_claim(claim_id: str, payment: NewPayment) -> Claim:
+    """Pay an approved claim its payout, unless it is waiting for sign-off."""
+    with transaction() as db:
+        claims.pay(db, claim_id, payment.amount)
+        return records.get_claim(db, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
+def sign_off_claim(claim_id: str, sign_off: NewSignOff) -> Claim:
+    """Sign off a payout over the limit and pay it."""
+    with transaction() as db:
+        claims.sign_off(db, claim_id, sign_off.handler_id)
+        return records.get_claim(db, claim_id)

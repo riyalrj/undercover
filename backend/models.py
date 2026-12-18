@@ -1,9 +1,15 @@
 """What the API takes and returns."""
 
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+Amount = Annotated[
+    float,
+    Field(ge=0, allow_inf_nan=False),
+    AfterValidator(lambda amount: round(amount, 2)),
+]
+Text = Annotated[str, Field(min_length=1)]
 Status = Literal["waiting", "in_progress", "awaiting_sign_off", "decided"]
 Decision = Literal["approve", "decline", "refer"]
 
@@ -154,3 +160,51 @@ class Handler(BaseModel):
     name: str
     role: str
     can_approve_over_limit: bool
+
+
+class NewRun(BaseModel):
+    """The agent run that is starting on a claim."""
+
+    thread_id: Text
+
+
+class NewStep(BaseModel):
+    """Something the agent did, with a short title and the details."""
+
+    title: Text
+    detail: str
+
+
+class Step(NewStep):
+    """A step in the agent's work on a claim."""
+
+    step_id: int
+    created_at: str
+
+
+class NewDecision(BaseModel):
+    """A decision on a claim. The payout is zero unless the claim is approved."""
+
+    reason: Text
+    policy_section: Text
+    decision: Decision
+    payout: Amount
+
+    @model_validator(mode="after")
+    def payout_matches_decision(self) -> Self:
+        """Check that an approval pays something and any other decision pays nothing."""
+        if (self.decision == "approve") != (self.payout > 0):
+            raise ValueError("An approval needs a payout above 0. Others need 0.")
+        return self
+
+
+class NewPayment(BaseModel):
+    """The amount to pay."""
+
+    amount: Amount
+
+
+class NewSignOff(BaseModel):
+    """The handler who is signing off."""
+
+    handler_id: Text

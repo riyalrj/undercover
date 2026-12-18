@@ -27,10 +27,12 @@ def claim_row(db: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
 
 
 def record(db: sqlite3.Connection, kind: str, record_id: str) -> dict[str, Any]:
-    """Return one of the business's records."""
+    """Return one of the business's records, or a 404 if there isn't one."""
     row = db.execute(
         "SELECT record FROM records WHERE kind = ? AND id = ?", (kind, record_id)
     ).fetchone()
+    if row is None:
+        raise HTTPException(404, f"There is no {kind} {record_id}.")
     return json.loads(row["record"])
 
 

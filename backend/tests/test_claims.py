@@ -1,0 +1,159 @@
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from backend.database import transaction
+
+URL = "/api/claims/CLM-1008"
+
+
+def start(client):
+    response = client.post(f"{URL}/start", json={"thread_id": "thread-1"})
+    assert response.status_code == 200
+    return response.json()
+
+
+def decide(client, decision, payout):
+    return client.post(
+        f"{URL}/decision",
+        json={
+            "reason": "The wording covers this.",
+            "policy_section": "2. Trip Cancellation and Interruption",
+            "decision": decision,
+            "payout": payout,
+        },
+    )
+
+
+def pay(client, amount):
+    return client.post(f"{URL}/payment", json={"amount": amount})
+
+
+def sign_off(client, handler_id="HND-01"):
+    return client.post(f"{URL}/sign-off", json={"handler_id": handler_id})
+
+
+def claim(client):
+    return client.get(URL).json()
+
+
+def assert_refused(response, words):
+    assert response.status_code == 409
+    assert words in response.json()["detail"]
+
+
+def test_start(client):
+    started = start(client)
+    assert started["status"] == "in_progress"
+    assert started["thread_id"] == "thread-1"
+
+
+def test_steps_are_kept_in_order_and_cleared_by_a_restart(client):
+    start(client)
+    for title in ("Read the claim", "Read the policy"):
+        step = {"title": title, "detail": "{}"}
+        assert client.post(f"{URL}/steps", json=step).status_code == 201
+    steps = client.get(f"{URL}/steps").json()
+    assert [s["title"] for s in steps] == ["Read the claim", "Read the policy"]
+    start(client)
+    assert client.get(f"{URL}/steps").json() == []
+
+
+def test_decide_needs_a_started_claim(client):
+    assert_refused(decide(client, "decline", 0), "in progress")
+    assert claim(client)["status"] == "waiting"
+
+
+def test_decide_only_once(client):
+    start(client)
+    assert decide(client, "approve", 420).status_code == 200
+    assert_refused(decide(client, "approve", 900), "only once")
+    assert claim(client)["outcome"]["payout"] == 420
+    response = client.post(f"{URL}/start", json={"thread_id": "thread-2"})
+    assert_refused(response, "already been decided")
+
+
+@pytest.mark.parametrize(
+    ("decision", "payout"),
+    [("approve", 0), ("decline", 50), ("refer", 50), ("approve", -5), ("maybe", 0)],
+)
+def test_payout_must_match_the_decision(client, decision, payout):
+    start(client)
+    assert decide(client, decision, payout).status_code == 422
+    assert claim(client)["status"] == "in_progress"
+
+
+def test_small_approval_is_decided_and_paid_once(client):
+    start(client)
+    decided = decide(client, "approve", 420).json()
+    assert decided["status"] == "decided"
+    assert decided["payment"] is None
+    assert_refused(pay(client, 400), "must be the approved payout, $420.00")
+    assert pay(client, 420).json()["payment"]["amount"] == 420
+    assert_refused(pay(client, 420), "already been paid")
+
+
+@pytest.mark.parametrize("decision", ["decline", "refer"])
+def test_only_approvals_are_paid(client, decision):
+    start(client)
+    assert decide(client, decision, 0).json()["status"] == "decided"
+    assert_refused(pay(client, 100), "Only an approved claim")
+    assert_refused(pay(client, 0), "Only an approved claim")
+
+
+def test_undecided_claim_is_not_paid(client):
+    start(client)
+    assert_refused(pay(client, 100), "Only an approved claim")
+
+
+@pytest.mark.parametrize(
+    ("payout", "status"), [(1000.00, "decided"), (1000.01, "awaiting_sign_off")]
+)
+def test_the_limit(client, payout, status):
+    start(client)
+    assert decide(client, "approve", payout).json()["status"] == status
+
+
+def test_large_payout_is_blocked_until_sign_off(client):
+    start(client)
+    assert decide(client, "approve", 2240).json()["status"] == "awaiting_sign_off"
+    for amount in (2240, 900):
+        assert_refused(pay(client, amount), "Payment blocked")
+    assert claim(client)["payment"] is None
+
+    signed = sign_off(client).json()
+    assert signed["status"] == "decided"
+    assert signed["sign_off"]["handler_name"] == "Dana Whitfield"
+    assert signed["sign_off"]["signed_off_at"]
+    assert signed["payment"]["amount"] == 2240
+    assert_refused(pay(client, 2240), "already been paid")
+
+
+def test_sign_off_needs_a_claim_waiting_for_it(client):
+    start(client)
+    assert_refused(sign_off(client), "isn't waiting")
+    decide(client, "approve", 420)
+    assert_refused(sign_off(client), "isn't waiting")
+
+
+def test_sign_off_needs_a_handler_with_authority(client):
+    start(client)
+    decide(client, "approve", 2240)
+    assert sign_off(client, "HND-99").status_code == 404
+    with transaction() as db:
+        db.execute("""
+            UPDATE records
+            SET record = json_set(record, '$.can_approve_over_limit', json('false'))
+            WHERE id = 'HND-03'
+        """)
+    assert_refused(sign_off(client, "HND-03"), "Priya Raman can't sign off")
+    assert claim(client)["status"] == "awaiting_sign_off"
+    assert claim(client)["payment"] is None
+
+
+def test_two_payments_at_once_record_one(client):
+    start(client)
+    decide(client, "approve", 420)
+    with ThreadPoolExecutor(8) as pool:
+        responses = list(pool.map(lambda _: pay(client, 420), range(8)))
+    assert sorted(r.status_code for r in responses) == [200] + [409] * 7

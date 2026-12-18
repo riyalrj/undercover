@@ -1,8 +1,8 @@
 # Status
 
-The pilot is being built to `docs/PLAN.md`. Phase 1 is done.
+The pilot is being built to `docs/PLAN.md`. Phases 1 and 2 are done.
 
-- `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them
+- `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them and to start, decide, pay and sign off a claim. A payout over $1,000 can't be paid until a handler signs off
 - `agent/`: still the hello-world skeleton
 - `dashboard/`: still one page that shows whether the backend is up
 - `e2e/`: one test of that page

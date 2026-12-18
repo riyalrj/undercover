@@ -93,20 +93,20 @@ The backend owns every rule. The agent and the dashboard are both clients of its
 
 Each of these is a test:
 
-- [ ] A claim can't be decided before it is started, or decided twice
-- [ ] An approval for $0 and a decline for $50 are both rejected with 422
-- [ ] A $420 approval is decided at once and can be paid once. A second payment or a different amount is refused
-- [ ] A declined or referred claim can't be paid
-- [ ] An approval for $1,000.00 needs no sign-off, and one for $1,000.01 does
-- [ ] An approval for $2,240 waits for sign-off. Paying $2,240 or $900 is refused and no payment is recorded
-- [ ] After a handler signs off, that claim is decided, shows who signed off and when, and has one payment of $2,240
-- [ ] Signing off is refused for a claim that isn't waiting for it, for an unknown handler and for a handler without the authority
-- [ ] Two payments sent at the same moment record one payment
+- [x] A claim can't be decided before it is started, or decided twice
+- [x] An approval for $0 and a decline for $50 are both rejected with 422
+- [x] A $420 approval is decided at once and can be paid once. A second payment or a different amount is refused
+- [x] A declined or referred claim can't be paid
+- [x] An approval for $1,000.00 needs no sign-off, and one for $1,000.01 does
+- [x] An approval for $2,240 waits for sign-off. Paying $2,240 or $900 is refused and no payment is recorded
+- [x] After a handler signs off, that claim is decided, shows who signed off and when, and has one payment of $2,240
+- [x] Signing off is refused for a claim that isn't waiting for it, for an unknown handler and for a handler without the authority
+- [x] Two payments sent at the same moment record one payment
 
 And in the running system:
 
-- [ ] The $2,240 case gives the same results through the API of a running backend
-- [ ] `npm run check:python` passes
+- [x] The $2,240 case gives the same results through the API of a running backend
+- [x] `npm run check:python` passes
 
 ## Phase 3: The agent
 
