@@ -152,13 +152,13 @@ This replaces the skeleton's page and its tests, which only show whether the bac
 
 **Success criteria**
 
-- [ ] Component tests cover the queue, its counts, the instructions and the message when the backend is down
-- [ ] In the browser with Playwright MCP, the queue shows 25 claims and its counts match `GET /api/claims`
-- [ ] Starting a claim through the API changes its status in the open page within a few seconds, with no refresh
-- [ ] The instructions page shows the text from `GET /api/instructions` with the limits as a table, and nothing on it can be edited
-- [ ] Screenshots in light and dark follow `docs/BRAND.md`: no one-edge borders, no outlines on panels, no gradients and readable text
-- [ ] The browser console has no errors
-- [ ] `npm run check:ts` passes
+- [x] Component tests cover the queue, its counts, the instructions and the message when the backend is down
+- [x] In the browser with Playwright MCP, the queue shows 25 claims and its counts match `GET /api/claims`
+- [x] Starting a claim through the API changes its status in the open page within a few seconds, with no refresh
+- [x] The instructions page shows the text from `GET /api/instructions` with the limits as a table, and nothing on it can be edited
+- [x] Screenshots in light and dark follow `docs/BRAND.md`: no one-edge borders, no outlines on panels, no gradients and readable text
+- [x] The browser console has no errors
+- [x] `npm run check:ts` passes
 
 ## Phase 5: The claim page
 

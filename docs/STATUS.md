@@ -1,10 +1,10 @@
 # Status
 
-The pilot is being built to `docs/PLAN.md`. Phases 1 to 3 are done.
+The pilot is being built to `docs/PLAN.md`. Phases 1 to 4 are done.
 
 - `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them and to start, decide, pay and sign off a claim. A payout over $1,000 can't be paid until a handler signs off
 - `agent/`: the UnderCover Agent, which reads a claim, decides it, pays it if it can and reports each step. Its instructions are in `backend/instructions.md`
-- `dashboard/`: still one page that shows whether the backend is up
+- `dashboard/`: the queue, with where each claim stands, and the agent's instructions, read only
 - `e2e/`: one test of that page
 
 ## Running it

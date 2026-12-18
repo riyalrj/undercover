@@ -1,0 +1,357 @@
+:root {
+  color-scheme: light dark;
+  --sea-green: #06d6a0;
+  --marigold: #ffc145;
+  --coral: #f78c6b;
+  --cerulean: #118ab2;
+  --raspberry: #ef476f;
+  --midnight: #073b4c;
+
+  --page: #f0f4f5;
+  --panel: #ffffff;
+  --ink: var(--midnight);
+  --muted: #456975;
+  --link: #0b6787;
+  --tint: #e6edef;
+  --problem: #b01f45;
+
+  --sans: "Instrument Sans", system-ui, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #04232e;
+    --panel: #000000;
+    --ink: #cdd8db;
+    --muted: #8fa5ac;
+    --link: #5cc4e6;
+    --tint: #0c2f3b;
+    --problem: #ff8ba6;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cerulean);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+.top,
+main {
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-bottom: 0;
+}
+
+.wordmark {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+nav a {
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--tint);
+}
+
+nav a[aria-current] {
+  background: var(--panel);
+}
+
+main {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.lead {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--muted);
+}
+
+.panel {
+  min-width: 0;
+  padding: 1.5rem;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.problem {
+  margin: 0;
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.mono,
+.amount,
+.count {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount {
+  text-align: right;
+}
+
+/* Where a claim stands */
+
+.status {
+  white-space: nowrap;
+}
+
+.mark {
+  display: inline-block;
+  width: 0.5rem;
+  height: 1rem;
+  border-radius: 3px;
+}
+
+.status .mark {
+  margin-right: 0.5rem;
+  vertical-align: -0.15rem;
+}
+
+.waiting {
+  background: var(--marigold);
+}
+
+.in_progress {
+  background: var(--cerulean);
+  animation: working 1.4s ease-in-out infinite alternate;
+}
+
+.awaiting_sign_off {
+  background: var(--coral);
+}
+
+.decided {
+  background: var(--sea-green);
+}
+
+@keyframes working {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .in_progress {
+    animation: none;
+  }
+}
+
+.strip {
+  display: flex;
+  gap: 4px;
+}
+
+.strip .mark {
+  flex: 1;
+  height: 2.75rem;
+  border-radius: 5px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.legend .mark {
+  animation: none;
+}
+
+.count {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Tables */
+
+table {
+  width: 100%;
+  border-spacing: 0;
+}
+
+th,
+td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+th.amount {
+  font-family: var(--sans);
+  text-align: right;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+.customer,
+.type {
+  white-space: nowrap;
+}
+
+.table-panel {
+  padding: 0.75rem;
+}
+
+.queue td:first-child,
+.queue th:first-child {
+  border-radius: 8px 0 0 8px;
+  white-space: nowrap;
+}
+
+.queue td:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.queue tbody tr:hover > * {
+  background: var(--tint);
+}
+
+@media (max-width: 60rem) {
+  .queue thead {
+    display: none;
+  }
+
+  .queue tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 0.5rem 0;
+  }
+
+  .queue tbody tr > * {
+    padding: 0.1rem 0.5rem;
+  }
+
+  .queue .summary {
+    grid-column: 1 / -1;
+    order: -1;
+    font-weight: 600;
+  }
+
+  .queue .customer,
+  .queue .decision,
+  .queue .amount {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .queue td:empty {
+    display: none;
+  }
+}
+
+/* The agent's instructions */
+
+.prose {
+  max-width: calc(75ch + 4rem);
+  padding: 2rem;
+  overflow-x: auto;
+}
+
+.prose > h2 {
+  margin: 3rem 0 1rem;
+  font-size: 1.5rem;
+}
+
+.prose > h2:first-child {
+  margin-top: 0;
+}
+
+.prose > h3 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.prose li {
+  margin-block: 0.35rem;
+}
+
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.prose tbody tr:nth-child(odd) > * {
+  background: var(--tint);
+}
