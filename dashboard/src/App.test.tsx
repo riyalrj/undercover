@@ -115,8 +115,9 @@ it("shows the agent's instructions, read only", async () => {
   const backend = stubBackend({
     "/api/claims": CLAIMS,
     "/api/instructions": {
-      instructions:
-        "# The UnderCover Agent\n\n## Your plan\n\n| Benefit | Economy |\n|---|---|\n| Deductible | $100 |\n",
+      queue: "# Running the queue\n\n## The to-do list\n\nKeep it true.\n",
+      claim:
+        "# Working a claim\n\n## Contents\n\n### The claims manual\n\n9. Repeat claims\n",
     },
   });
   render(<App />);
@@ -125,9 +126,12 @@ it("shows the agent's instructions, read only", async () => {
     window.location.hash = "#/instructions";
   });
   expect(
-    await screen.findByRole("heading", { name: "The UnderCover Agent" }),
+    await screen.findByRole("heading", { name: "Running the queue" }),
   ).toBeDefined();
-  expect(screen.getByRole("cell", { name: "$100" })).toBeDefined();
+  expect(
+    screen.getByRole("heading", { name: "Working a claim" }),
+  ).toBeDefined();
+  expect(screen.getByText("Repeat claims")).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   await waitFor(() => {

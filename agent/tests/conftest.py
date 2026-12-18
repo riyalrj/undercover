@@ -43,7 +43,10 @@ def backend(tmp_path, monkeypatch):
 
 @pytest.fixture
 def script():
-    """Make a stub model from tool calls, given as (name, args), text and errors."""
+    """Make a stub model from its replies.
+
+    A reply is a tool call as (name, args), a list of them, text or an error.
+    """
 
     def make(*replies):
         messages = [message(*reply) for reply in enumerate(replies)]
@@ -54,8 +57,13 @@ def script():
             return reply
         if isinstance(reply, str):
             return AIMessage(content=reply)
-        call = {"name": reply[0], "args": reply[1], "id": str(number)}
-        return AIMessage(content="", tool_calls=[call])
+        calls = [
+            {"name": name, "args": args, "id": f"{number}-{place}"}
+            for place, (name, args) in enumerate(
+                reply if isinstance(reply, list) else [reply]
+            )
+        ]
+        return AIMessage(content="", tool_calls=calls)
 
     return make
 
@@ -72,5 +80,30 @@ def decision():
             "payout": payout,
         }
         return "record_decision", args
+
+    return make
+
+
+@pytest.fixture
+def models(monkeypatch):
+    """Give each agent that starts the next of these stub models."""
+
+    def use(*llms):
+        following = iter(llms)
+        monkeypatch.setattr(main, "model", lambda: next(following))
+
+    return use
+
+
+@pytest.fixture
+def todos():
+    """Make a call to write_todos, with each claim's status."""
+
+    def make(**statuses):
+        items = [
+            {"content": name.replace("_", "-"), "status": status}
+            for name, status in statuses.items()
+        ]
+        return "write_todos", {"todos": items}
 
     return make

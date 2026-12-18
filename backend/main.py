@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend import claims, documents, records
+from backend import claims, documents, records, runs
 from backend.database import ROOT, connect, is_empty, transaction
 from backend.models import (
     Claim,
@@ -19,8 +19,12 @@ from backend.models import (
     NewPayment,
     NewRun,
     NewSignOff,
+    NewStart,
     NewStep,
+    NewSummary,
+    NewTodos,
     Policy,
+    Run,
     Section,
     Step,
 )
@@ -84,10 +88,10 @@ def list_handlers() -> list[Handler]:
 
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
-def start_claim(claim_id: str, run: NewRun) -> Claim:
+def start_claim(claim_id: str, start: NewStart) -> Claim:
     """Start work on a claim that is waiting or was left for a handler."""
     with transaction() as db:
-        claims.start(db, claim_id, run.thread_id)
+        claims.start(db, claim_id, start.thread_id)
         return records.get_claim(db, claim_id)
 
 
@@ -137,10 +141,7 @@ def sign_off_claim(claim_id: str, sign_off: NewSignOff) -> Claim:
         return records.get_claim(db, claim_id)
 
 
-@app.get(
-    "/api/documents/{document}/sections/{number}",
-    operation_id="get_section",
-)
+@app.get("/api/documents/{document}/sections/{number}", operation_id="get_section")
 def get_section(document: DocumentName, number: int) -> Section:
     """Get one section of the policy wording or the claims manual."""
     return documents.get_section(document, number)
@@ -148,6 +149,37 @@ def get_section(document: DocumentName, number: int) -> Section:
 
 @app.get("/api/instructions", operation_id="get_instructions")
 def get_instructions() -> Instructions:
-    """Get the agent's instructions, which end with the documents' contents."""
-    instructions = (ROOT / "backend" / "instructions" / "claim.md").read_text("utf-8")
-    return Instructions(instructions=instructions + documents.contents())
+    """Get the agent's instructions for running the queue and for working a claim."""
+    folder = ROOT / "backend" / "instructions"
+    return Instructions(
+        queue=(folder / "queue.md").read_text("utf-8"),
+        claim=(folder / "claim.md").read_text("utf-8") + documents.contents(),
+    )
+
+
+@app.post("/api/runs", operation_id="start_run", status_code=201)
+def start_run(run: NewRun) -> Run:
+    """Start a run of the agent over the queue."""
+    with transaction() as db:
+        return runs.start(db, run.max_claims)
+
+
+@app.get("/api/runs/latest", operation_id="get_latest_run")
+def get_latest_run() -> Run | None:
+    """Get the run that started last, or nothing if there hasn't been one."""
+    with connect() as db:
+        return runs.latest(db)
+
+
+@app.put("/api/runs/{run_id}/todos", operation_id="write_todos")
+def write_todos(run_id: int, todos: NewTodos) -> Run:
+    """Replace a run's to-do list."""
+    with transaction() as db:
+        return runs.write_todos(db, run_id, todos.todos)
+
+
+@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int, summary: NewSummary) -> Run:
+    """Finish a run with its summary for the handlers."""
+    with transaction() as db:
+        return runs.finish(db, run_id, summary.summary)

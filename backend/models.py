@@ -15,6 +15,7 @@ Status = Literal[
 ]
 Decision = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 
 
 class ClaimSummary(BaseModel):
@@ -175,13 +176,50 @@ class Section(BaseModel):
 
 
 class Instructions(BaseModel):
-    """The agent's instructions, in Markdown."""
+    """The agent's instructions for running the queue and working a claim."""
 
-    instructions: str
+    queue: str
+    claim: str
+
+
+class Todo(BaseModel):
+    """An item on the agent's to-do list."""
+
+    content: Text
+    status: TodoStatus
+
+
+class Run(BaseModel):
+    """A run of the agent over the queue."""
+
+    run_id: int
+    max_claims: int
+    todos: list[Todo]
+    summary: str | None
+    started_at: str
+    finished_at: str | None
 
 
 class NewRun(BaseModel):
-    """The agent run that is starting on a claim."""
+    """The most claims that a run can work."""
+
+    max_claims: Annotated[int, Field(ge=1)]
+
+
+class NewTodos(BaseModel):
+    """The whole to-do list, as it now stands."""
+
+    todos: list[Todo]
+
+
+class NewSummary(BaseModel):
+    """How a run went, for the handlers."""
+
+    summary: Text
+
+
+class NewStart(BaseModel):
+    """The conversation that is starting on a claim."""
 
     thread_id: Text
 

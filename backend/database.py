@@ -1,4 +1,4 @@
-"""The SQLite database: the business's records, and what happens to each claim."""
+"""The SQLite database: the business's records, the claims and the agent's runs."""
 
 import os
 import sqlite3
@@ -30,6 +30,13 @@ TABLES = {
         title TEXT NOT NULL,
         detail TEXT NOT NULL,
         created_at TEXT NOT NULL""",
+    "runs": """
+        run_id INTEGER PRIMARY KEY,
+        max_claims INTEGER NOT NULL,
+        todos TEXT NOT NULL DEFAULT '[]',
+        summary TEXT,
+        started_at TEXT NOT NULL,
+        finished_at TEXT""",
     "records": """
         kind TEXT NOT NULL,
         id TEXT NOT NULL,

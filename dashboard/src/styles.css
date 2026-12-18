@@ -358,6 +358,10 @@ tbody th {
   font-size: 1.125rem;
 }
 
+.prose > h4 {
+  margin: 1.5rem 0 0.5rem;
+}
+
 .prose > p,
 .prose > table {
   margin-block: 0.75rem;

@@ -137,14 +137,14 @@ And:
 
 With stub models, as tests:
 
-- [ ] A run over three claims writes its to-do list, works each claim and saves its summary. `GET /api/runs/latest` returns the list with its statuses and the summary
-- [ ] With a cap of 2, a stub that asks for a third claim is refused, and 23 claims are still waiting
-- [ ] A claim that fails doesn't stop the run, and the claims after it are worked
-- [ ] A failed claim goes back in the queue and is tried again in the same run, without using up the cap
-- [ ] A claim that fails twice is left for a handler, and the run carries on
-- [ ] The queue agent's messages hold none of a claim's story, documents or customer name, and each claim agent starts with none of another claim's messages
-- [ ] Two claims asked for in one turn are worked one after the other
-- [ ] `npm run check:python` passes
+- [x] A run over three claims writes its to-do list, works each claim and saves its summary. `GET /api/runs/latest` returns the list with its statuses and the summary
+- [x] With a cap of 2, a stub that asks for a third claim is refused, and 23 claims are still waiting
+- [x] A claim that fails doesn't stop the run, and the claims after it are worked
+- [x] A failed claim goes back in the queue and is tried again in the same run, without using up the cap
+- [x] A claim that fails twice is left for a handler, and the run carries on
+- [x] The queue agent's messages hold none of a claim's story, documents or customer name, and each claim agent starts with none of another claim's messages
+- [x] Two claims asked for in one turn are worked one after the other
+- [x] `npm run check:python` passes
 
 ## Phase 4: Checking before it finishes
 

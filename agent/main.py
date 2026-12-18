@@ -83,13 +83,18 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     agent = create_agent(
         llm or model(),
         tools=claim_tools(claim_id),
-        system_prompt=api.get("/api/instructions")["instructions"],
+        system_prompt=api.get("/api/instructions")["claim"],
         middleware=[retries()],
     )
     reply = ""
     for update in agent.stream(
         {"messages": [{"role": "user", "content": f"Decide claim {claim_id}."}]},
-        config={"configurable": {"thread_id": thread_id}, "recursion_limit": MAX_STEPS},
+        config={
+            "configurable": {"thread_id": thread_id},
+            "recursion_limit": MAX_STEPS,
+            # One tool at a time, so a payment can't overtake its decision.
+            "max_concurrency": 1,
+        },
         stream_mode="updates",
     ):
         for node in update.values():

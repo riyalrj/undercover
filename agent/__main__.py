@@ -1,26 +1,27 @@
-"""Work the queue, or one claim: uv run -m agent [CLM-1001]"""
+"""Work the queue, or one claim: uv run -m agent [CLM-1001] [--max-claims 5]"""
 
 import argparse
 import sys
 
 from agent import api
 from agent.main import work
-
-
-def waiting() -> list[str]:
-    """Return the ids of the waiting claims, in queue order."""
-    claims = api.get("/api/claims")
-    return [claim["claim_id"] for claim in claims if claim["status"] == "waiting"]
+from agent.queue import run_queue, waiting
 
 
 def main() -> None:
-    """Work one claim if its id is given, or every waiting claim in queue order."""
+    """Work the queue, or one claim if its id is given."""
     parser = argparse.ArgumentParser(prog="agent", description=main.__doc__)
-    parser.add_argument("claim_id", nargs="?")
-    claim_id = parser.parse_args().claim_id
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("claim_id", nargs="?", help="work this claim alone")
+    choice.add_argument("--max-claims", type=int, help="leave the rest waiting")
+    options = parser.parse_args()
     try:
-        for each in [claim_id] if claim_id else waiting():
-            print(work(each), flush=True)
+        if options.claim_id:
+            print(work(options.claim_id))
+        elif count := len(waiting()):
+            print(run_queue(min(options.max_claims or count, count)))
+        else:
+            print("No claims are waiting.")
     except api.Refused as refusal:
         sys.exit(str(refusal))
 

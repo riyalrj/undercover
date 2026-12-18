@@ -8,7 +8,9 @@ UnderCover sells travel insurance on three plans: Economy, Premium and First. Ou
 
 ## The pilot
 
-We want an AI agent, the UnderCover Agent, to work the queue the way a handler does. For each claim it should:
+We want an AI agent, the UnderCover Agent, to work the queue the way a handler does. We start it once and it works every waiting claim, choosing the order itself, then finishes with a short summary. We can also cap a run at a number of claims, or run it on one named claim.
+
+The agent plans its work as a to-do list and keeps it up to date. It hands each claim to a fresh helper, which reports back in a line. For each claim it should:
 
 - read the claim, the customer's policy and claim history
 - look up the sections it needs in the policy wording and the claims manual, as a handler would
@@ -23,7 +25,8 @@ Our goal is to handle claims straight through, as accurately as our handlers do.
 - The queue, with where each claim stands: waiting, in progress, waiting for sign-off, decided or left for a handler.
 - Each claim in full, with the agent's decision and its reasons.
 - What the agent is doing on a claim while it works, step by step, including the sections it read.
-- The agent's instructions, read only.
+- The agent's to-do list for the current run, with each item to do, in progress, done or left for a handler.
+- The agent's instructions for running the queue and for working a claim, read only.
 
 ## Rules
 

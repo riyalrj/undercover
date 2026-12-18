@@ -44,7 +44,7 @@ def test_the_system_prompt_comes_from_the_backend(script):
     llm = script("Nothing to do.")
     main.run("CLM-1001", "thread-1", llm)
     prompt = llm.seen[0][0].text
-    assert prompt == api.get("/api/instructions")["instructions"]
+    assert prompt == api.get("/api/instructions")["claim"]
     assert prompt.startswith("# Working a claim")
 
 
