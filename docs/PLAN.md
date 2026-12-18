@@ -192,14 +192,14 @@ This replaces the skeleton's page and its tests, which only show whether the bac
 
 **Success criteria**
 
-- [ ] An end-to-end test follows a small claim from the queue to its steps, decision and payment
-- [ ] An end-to-end test follows a large claim: the payment is refused, a handler signs off in the browser, and the payment appears
-- [ ] An end-to-end test opens the instructions
-- [ ] `npm run e2e` passes while `npm run dev` is running, and leaves `undercover.db` unchanged
-- [ ] After a reset, `uv run -m agent` works all 25 claims. Every claim is decided or waiting for sign-off, with a reason and a policy section
-- [ ] After that run, no payment over $1,000 exists without a sign-off, and every approval for $1,000 or less is paid
-- [ ] `docs/STATUS.md` lists the commands to run the app, work the queue, work one claim, reset the queue and run the checks
-- [ ] `npm run check` passes
+- [x] An end-to-end test follows a small claim from the queue to its steps, decision and payment
+- [x] An end-to-end test follows a large claim: the payment is refused, a handler signs off in the browser, and the payment appears
+- [x] An end-to-end test opens the instructions
+- [x] `npm run e2e` passes while `npm run dev` is running, and leaves `undercover.db` unchanged
+- [ ] After a reset, `uv run -m agent` works all 25 claims. Every claim is decided or waiting for sign-off, with a reason and a policy section. Not done yet: OpenRouter's limit of 50 free requests a day stopped the run after 8 claims, CLM-1001 to CLM-1008. Those 8 meet this criterion
+- [ ] After that run, no payment over $1,000 exists without a sign-off, and every approval for $1,000 or less is paid. True of the 8 claims: 6 were paid and 2 wait for sign-off
+- [x] `docs/STATUS.md` lists the commands to run the app, work the queue, work one claim, reset the queue and run the checks
+- [x] `npm run check` passes
 
 At the end I reset the queue, so you start with 25 waiting claims.
 

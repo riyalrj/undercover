@@ -1,20 +1,27 @@
 import { defineConfig } from "@playwright/test";
 
+const BACKEND_URL = "http://127.0.0.1:8100";
+const DASHBOARD_URL = "http://localhost:5273";
+
+// The tests change claims, so they run on their own ports with their own database.
 export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e/test-results",
   reporter: "list",
-  use: { baseURL: "http://localhost:5173" },
+  use: { baseURL: DASHBOARD_URL },
   webServer: [
     {
-      command: "uv run -m uvicorn backend.main:app --port 8000",
-      url: "http://127.0.0.1:8000/api/health",
-      reuseExistingServer: true,
+      command:
+        "uv run -m backend.seed && uv run -m uvicorn backend.main:app --port 8100",
+      env: { DATABASE_PATH: "e2e/e2e.db" },
+      url: `${BACKEND_URL}/api/health`,
+      reuseExistingServer: false,
     },
     {
-      command: "npx vite dashboard --port 5173 --strictPort",
-      url: "http://localhost:5173",
-      reuseExistingServer: true,
+      command: "npx vite dashboard --port 5273 --strictPort",
+      env: { BACKEND_URL },
+      url: DASHBOARD_URL,
+      reuseExistingServer: false,
     },
   ],
 });
