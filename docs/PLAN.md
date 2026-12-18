@@ -173,13 +173,13 @@ This replaces the skeleton's page and its tests, which only show whether the bac
 
 **Success criteria**
 
-- [ ] Component tests cover a claim in each status, each decision, and the sign-off, including a refused one
-- [ ] With CLM-1002 open in the browser, running `uv run -m agent CLM-1002` adds steps to the page while the agent works, then the decision, with no refresh
-- [ ] A claim waiting for sign-off shows no payment. After signing off in the browser, it shows the handler's name, the payment and the status Decided, and `GET /api/claims/{claim_id}` agrees
-- [ ] The sign-off controls are absent from a claim in any other status
-- [ ] The longest claim, CLM-1016 with its full discharge summary, is readable on a laptop screen and a narrow one
-- [ ] Screenshots in light and dark follow `docs/BRAND.md`, and the console has no errors
-- [ ] `npm run check:ts` passes
+- [x] Component tests cover a claim in each status, each decision, and the sign-off, including a refused one
+- [x] With CLM-1002 open in the browser, running `uv run -m agent CLM-1002` adds steps to the page while the agent works, then the decision, with no refresh
+- [x] A claim waiting for sign-off shows no payment. After signing off in the browser, it shows the handler's name, the payment and the status Decided, and `GET /api/claims/{claim_id}` agrees
+- [x] The sign-off controls are absent from a claim in any other status
+- [x] The longest claim, CLM-1016 with its full discharge summary, is readable on a laptop screen and a narrow one
+- [x] Screenshots in light and dark follow `docs/BRAND.md`, and the console has no errors
+- [x] `npm run check:ts` passes
 
 ## Phase 6: End to end, and the whole queue
 

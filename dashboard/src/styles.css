@@ -284,6 +284,21 @@ tbody th {
   border-radius: 0 8px 8px 0;
 }
 
+.queue tbody tr {
+  position: relative;
+}
+
+.queue a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.queue a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
 .queue tbody tr:hover > * {
   background: var(--tint);
 }
@@ -343,6 +358,11 @@ tbody th {
   font-size: 1.125rem;
 }
 
+.prose > p,
+.prose > table {
+  margin-block: 0.75rem;
+}
+
 .prose li {
   margin-block: 0.35rem;
 }
@@ -354,4 +374,186 @@ tbody th {
 
 .prose tbody tr:nth-child(odd) > * {
   background: var(--tint);
+}
+
+/* A claim */
+
+p,
+dl,
+blockquote {
+  margin: 0;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.decision-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.decision-panel h2 {
+  font-size: 1.75rem;
+}
+
+.reason {
+  max-width: 75ch;
+  font-size: 1.125rem;
+}
+
+.sign-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-radius: 10px;
+  background: var(--tint);
+}
+
+.sign-off p {
+  flex-basis: 100%;
+}
+
+.sign-off label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+select,
+button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  font: 1rem var(--sans);
+}
+
+select {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+button {
+  background: var(--sea-green);
+  color: var(--midnight);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: color-mix(in srgb, var(--sea-green), white 25%);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.evidence {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.evidence .panel,
+.steps {
+  overflow-x: auto;
+}
+
+.evidence h2,
+.steps h2 {
+  margin-bottom: 0.75rem;
+}
+
+.evidence h3 {
+  margin: 1.25rem 0 0.25rem;
+}
+
+.evidence table {
+  width: calc(100% + 1.5rem);
+  margin-inline: -0.75rem;
+}
+
+.evidence tbody th {
+  font-weight: 400;
+}
+
+.evidence tbody > tr > * {
+  padding-block: 0.35rem;
+}
+
+.evidence .total > * {
+  font-weight: 700;
+}
+
+blockquote {
+  max-width: 62ch;
+  font: 1.375rem/1.45 var(--serif);
+}
+
+.documents p {
+  max-width: 80ch;
+  white-space: pre-line;
+}
+
+.steps ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps summary {
+  cursor: pointer;
+}
+
+.steps li > p {
+  padding-left: 1.1rem;
+}
+
+.steps time {
+  color: var(--muted);
+  font: 0.75rem var(--mono);
+}
+
+.steps pre {
+  margin: 0.5rem 0;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--tint);
+  font: 0.8125rem/1.5 var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 60rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main,
+  .top {
+    padding-inline: 1rem;
+  }
+
+  .panel {
+    padding: 1.25rem;
+  }
 }

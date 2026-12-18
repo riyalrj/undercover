@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ClaimSummary, Instructions } from "./types";
+import type {
+  Claim,
+  ClaimSummary,
+  Customer,
+  Handler,
+  Instructions,
+  Policy,
+  Step,
+} from "./types";
 
 const REFRESH_MS = 2000;
 const OFFLINE =
@@ -14,8 +22,24 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
 }
 
 export const listClaims = () => request("/claims") as Promise<ClaimSummary[]>;
+export const getClaim = (claimId: string) =>
+  request(`/claims/${claimId}`) as Promise<Claim>;
+export const getPolicy = (claimId: string) =>
+  request(`/claims/${claimId}/policy`) as Promise<Policy>;
+export const getCustomer = (claimId: string) =>
+  request(`/claims/${claimId}/customer`) as Promise<Customer>;
+export const listSteps = (claimId: string) =>
+  request(`/claims/${claimId}/steps`) as Promise<Step[]>;
+export const listHandlers = () => request("/handlers") as Promise<Handler[]>;
 export const getInstructions = () =>
   request("/instructions") as Promise<Instructions>;
+
+export const signOff = (claimId: string, handlerId: string) =>
+  request(`/claims/${claimId}/sign-off`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ handler_id: handlerId }),
+  }) as Promise<Claim>;
 
 interface Loaded<T> {
   data: T | null;

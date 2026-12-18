@@ -37,7 +37,7 @@ function Row({ claim }: Readonly<{ claim: ClaimSummary }>) {
   return (
     <tr>
       <th scope="row" className="mono">
-        {claim.claim_id}
+        <a href={`#/claims/${claim.claim_id}`}>{claim.claim_id}</a>
       </th>
       <td className="customer">{claim.customer_name}</td>
       <td className="type">{label(claim.claim_type)}</td>

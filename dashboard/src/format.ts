@@ -22,6 +22,22 @@ export function money(amount: number) {
   return dollars.format(amount);
 }
 
+/** Write a date such as 2026-06-24 as "June 24, 2026". */
+export function day(date: string) {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+}
+
+/** Write a moment in the reader's own time zone. */
+export function moment(time: string) {
+  return new Date(time).toLocaleString("en-US", {
+    dateStyle: "long",
+    timeStyle: "short",
+  });
+}
+
 /** Turn a code such as trip_delay into "Trip delay". */
 export function label(code: string) {
   const words = code.replaceAll("_", " ");

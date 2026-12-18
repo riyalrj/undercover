@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { ClaimPage } from "./ClaimPage";
 import { InstructionsPage } from "./InstructionsPage";
 import { Queue } from "./Queue";
 
@@ -9,9 +10,20 @@ function subscribe(onChange: () => void) {
   };
 }
 
+function page(hash: string) {
+  if (hash === "#/instructions") return <InstructionsPage />;
+  const claimId = /^#\/claims\/([\w-]+)$/.exec(hash)?.[1];
+  return claimId ? <ClaimPage key={claimId} claimId={claimId} /> : <Queue />;
+}
+
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const onInstructions = hash === "#/instructions";
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [hash]);
+
   return (
     <>
       <header className="top">
@@ -30,7 +42,7 @@ export function App() {
           </a>
         </nav>
       </header>
-      <main>{onInstructions ? <InstructionsPage /> : <Queue />}</main>
+      <main>{page(hash)}</main>
     </>
   );
 }
