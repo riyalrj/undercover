@@ -6,12 +6,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from backend import claims, records
-from backend.database import connect, is_empty, transaction
+from backend.database import ROOT, connect, is_empty, transaction
 from backend.models import (
     Claim,
     ClaimSummary,
     Customer,
     Handler,
+    Instructions,
     NewDecision,
     NewPayment,
     NewRun,
@@ -123,3 +124,12 @@ def sign_off_claim(claim_id: str, sign_off: NewSignOff) -> Claim:
     with transaction() as db:
         claims.sign_off(db, claim_id, sign_off.handler_id)
         return records.get_claim(db, claim_id)
+
+
+@app.get("/api/instructions", operation_id="get_instructions")
+def get_instructions() -> Instructions:
+    """Get the agent's instructions, which end with the full policy wording."""
+    files = [ROOT / "backend" / "instructions.md", ROOT / "data" / "policy_wording.md"]
+    return Instructions(
+        instructions="\n".join(file.read_text(encoding="utf-8") for file in files)
+    )

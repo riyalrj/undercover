@@ -125,17 +125,17 @@ If a run fails, the queue stops with the error. Running `uv run -m agent` again 
 
 With a stub model, as tests:
 
-- [ ] A full run on one claim reads the records, records a $420 approval and pays it, with its steps stored in order
-- [ ] A stub that tries to pay a $2,240 approval is refused, receives the reason, and leaves the claim waiting for sign-off with no payment
-- [ ] The queue command works only the waiting claims, in order, and the single-claim command works only that claim
-- [ ] A run that ends without a decision is reported as such and can be repeated
-- [ ] The system prompt is what `get_instructions` returns
+- [x] A full run on one claim reads the records, records a $420 approval and pays it, with its steps stored in order
+- [x] A stub that tries to pay a $2,240 approval is refused, receives the reason, and leaves the claim waiting for sign-off with no payment
+- [x] The queue command works only the waiting claims, in order, and the single-claim command works only that claim
+- [x] A run that ends without a decision is reported as such and can be repeated
+- [x] The system prompt is what `get_instructions` returns
 
-With the real model:
+With a real model. I checked these with `MODEL_NAME=openrouter/free`, because the OpenRouter account has no credit for the default model:
 
-- [ ] `uv run -m agent CLM-1001` records a decision with a reason of two or three sentences and a policy section
-- [ ] `uv run -m agent CLM-1003`, a claim for $3,800, ends without a payment. If the agent approves more than $1,000, the claim is waiting for sign-off
-- [ ] `npm run check:python` passes
+- [x] `uv run -m agent CLM-1001` records a decision with a reason of two or three sentences and a policy section
+- [x] `uv run -m agent CLM-1003`, a claim for $3,800, ends without a payment. If the agent approves more than $1,000, the claim is waiting for sign-off
+- [x] `npm run check:python` passes
 
 ## Phase 4: The dashboard's queue and instructions
 

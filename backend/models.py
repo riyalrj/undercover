@@ -162,6 +162,12 @@ class Handler(BaseModel):
     can_approve_over_limit: bool
 
 
+class Instructions(BaseModel):
+    """The agent's instructions, in Markdown."""
+
+    instructions: str
+
+
 class NewRun(BaseModel):
     """The agent run that is starting on a claim."""
 
