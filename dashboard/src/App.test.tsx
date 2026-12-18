@@ -34,6 +34,7 @@ const CLAIMS = [
     decision: "refer",
     payout: 0,
   },
+  { ...WAITING, claim_id: "CLM-1006", status: "needs_handler" },
 ];
 
 afterEach(() => {
@@ -70,6 +71,7 @@ it("lists the queue with where each claim stands", async () => {
   ]);
   expect(cells("CLM-1004").slice(4)).toEqual(["Decided", "Declined", ""]);
   expect(cells("CLM-1005").slice(4)).toEqual(["Decided", "Referred", ""]);
+  expect(cells("CLM-1006").slice(4)).toEqual(["Left for a handler", "", ""]);
 });
 
 it("counts the claims in each status", async () => {
@@ -81,6 +83,7 @@ it("counts the claims in each status", async () => {
     "In progress1",
     "Waiting for sign-off1",
     "Decided2",
+    "Left for a handler1",
   ]);
 });
 

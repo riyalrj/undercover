@@ -6,6 +6,7 @@ import type {
   Handler,
   Instructions,
   Policy,
+  Run,
   Step,
 } from "./types";
 
@@ -31,6 +32,10 @@ export const getCustomer = (claimId: string) =>
 export const listSteps = (claimId: string) =>
   request(`/claims/${claimId}/steps`) as Promise<Step[]>;
 export const listHandlers = () => request("/handlers") as Promise<Handler[]>;
+/** Wrapped in an object, so that no run yet differs from not loaded yet. */
+export const getLatestRun = async () => ({
+  run: (await request("/runs/latest")) as Run | null,
+});
 export const getInstructions = () =>
   request("/instructions") as Promise<Instructions>;
 

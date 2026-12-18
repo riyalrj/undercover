@@ -82,6 +82,7 @@ def test_a_failed_claim_is_tried_again_then_left_for_a_handler(client):
     assert [(s["title"], s["detail"]) for s in steps] == [
         ("First try", ""),
         ("Couldn't finish, so back in the queue", "TimeoutError: no reply"),
+        ("Trying again", ""),
         ("Second try", ""),
         ("Couldn't finish, so left for a handler", "It finished without a decision."),
     ]

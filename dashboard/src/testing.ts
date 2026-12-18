@@ -1,5 +1,12 @@
 import { vi } from "vitest";
-import type { Claim, ClaimSummary, Customer, Handler, Policy } from "./types";
+import type {
+  Claim,
+  ClaimSummary,
+  Customer,
+  Handler,
+  Policy,
+  Run,
+} from "./types";
 
 /** Answer requests from a map of paths to replies. A number is an error status. */
 export function stubBackend(replies: Record<string, unknown>) {
@@ -29,6 +36,20 @@ export const WAITING: ClaimSummary = {
   payout: null,
 };
 
+export const RUN: Run = {
+  run_id: 1,
+  max_claims: 5,
+  todos: [
+    { content: "CLM-1001: flight home canceled", status: "done" },
+    { content: "CLM-1002: bag two days late", status: "left_for_handler" },
+    { content: "CLM-1003: strike in Rome", status: "in_progress" },
+    { content: "CLM-1004: bag left on a train", status: "to_do" },
+  ],
+  summary: null,
+  started_at: "2026-12-18T10:00:00+00:00",
+  finished_at: null,
+};
+
 export const CLAIM: Claim = {
   claim_id: "CLM-1008",
   claim_type: "trip_cancellation",
@@ -49,6 +70,7 @@ export const CLAIM: Claim = {
     },
   ],
   status: "waiting",
+  failures: 0,
   outcome: null,
   sign_off: null,
   payment: null,

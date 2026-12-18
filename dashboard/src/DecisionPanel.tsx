@@ -2,7 +2,7 @@ import { useState } from "react";
 import { listHandlers, signOff, useApi } from "./api";
 import { money, moment } from "./format";
 import { Problem } from "./Problem";
-import type { Claim } from "./types";
+import type { Claim, Step } from "./types";
 
 function SignOffForm({
   claimId,
@@ -65,28 +65,51 @@ function paymentState({ payment, status }: Claim) {
     : "Not paid yet";
 }
 
+/** What the page says about a claim with no decision, as a heading and a line. */
+function undecided({ status, failures }: Claim, latest?: Step) {
+  if (status === "in_progress")
+    return [
+      "The agent is working on this claim",
+      latest?.title ?? "Starting",
+    ] as const;
+  if (status === "needs_handler")
+    return [
+      "Left for a handler",
+      `The agent couldn't finish this claim in ${String(failures)} tries, so a handler needs to decide it.`,
+    ] as const;
+  return [
+    "No decision yet",
+    failures
+      ? "The agent couldn't finish this claim, so it is back in the queue to be tried again."
+      : "The agent hasn't started this claim.",
+  ] as const;
+}
+
 export function DecisionPanel({
   claim,
-  latestStep,
+  latest,
   onSignedOff,
 }: Readonly<{
   claim: Claim;
-  latestStep: string | undefined;
+  latest: Step | undefined;
   onSignedOff: () => void;
 }>) {
   const { outcome, sign_off } = claim;
   if (!outcome) {
-    const working = claim.status === "in_progress";
+    const [heading, line] = undecided(claim, latest);
+    const failed = claim.status !== "in_progress" && claim.failures > 0;
     return (
       <section className="panel decision-panel" aria-label="Decision">
-        <h2>
-          {working ? "The agent is working on this claim" : "No decision yet"}
-        </h2>
-        <p role="status">
-          {working
-            ? (latestStep ?? "Starting")
-            : "The agent hasn't started this claim."}
-        </p>
+        <h2>{heading}</h2>
+        <p role="status">{line}</p>
+        {failed && latest && (
+          <dl className="facts">
+            <div>
+              <dt>What went wrong</dt>
+              <dd>{latest.detail}</dd>
+            </div>
+          </dl>
+        )}
       </section>
     );
   }
@@ -96,7 +119,7 @@ export function DecisionPanel({
       <p className="reason">{outcome.reason}</p>
       <dl className="facts">
         <div>
-          <dt>Policy section</dt>
+          <dt>Deciding section</dt>
           <dd>{outcome.policy_section}</dd>
         </div>
         <div>

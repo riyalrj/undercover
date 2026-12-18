@@ -182,12 +182,12 @@ With stub models, as tests:
 
 **Success criteria**
 
-- [ ] Component tests cover the to-do list in each status, a finished run with its summary, no run yet, a claim left for a handler, and both sets of instructions
-- [ ] In the browser with Playwright MCP, changing the list through the API updates the open page within a few seconds, with no refresh
-- [ ] A claim's steps name the sections the agent read, and opening a step shows the text it got
-- [ ] Screenshots of the queue, a claim and the instructions, in light and dark and on a narrow screen, follow `docs/BRAND.md`
-- [ ] The browser console has no errors
-- [ ] `npm run check:ts` passes
+- [x] Component tests cover the to-do list in each status, a finished run with its summary, no run yet, a claim left for a handler, and both sets of instructions
+- [x] In the browser with Playwright MCP, changing the list through the API updates the open page within a few seconds, with no refresh
+- [x] A claim's steps name the sections the agent read, and opening a step shows the text it got
+- [x] Screenshots of the queue, a claim and the instructions, in light and dark and on a narrow screen, follow `docs/BRAND.md`
+- [x] The browser console has no errors
+- [x] `npm run check:ts` passes
 
 ## Phase 6: End to end, and a trial run
 

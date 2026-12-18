@@ -1,5 +1,6 @@
 export type Status =
-  "waiting" | "in_progress" | "awaiting_sign_off" | "decided";
+  "waiting" | "in_progress" | "awaiting_sign_off" | "decided" | "needs_handler";
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
 export type Decision = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
@@ -26,6 +27,7 @@ export interface Claim {
   amount_claimed: number;
   documents: { name: string; type: string; content: string }[];
   status: Status;
+  failures: number;
   outcome: {
     reason: string;
     policy_section: string;
@@ -90,6 +92,15 @@ export interface Step {
   title: string;
   detail: string;
   created_at: string;
+}
+
+export interface Run {
+  run_id: number;
+  max_claims: number;
+  todos: { content: string; status: TodoStatus }[];
+  summary: string | null;
+  started_at: string;
+  finished_at: string | null;
 }
 
 export interface Instructions {

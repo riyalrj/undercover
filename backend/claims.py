@@ -34,11 +34,14 @@ def approval_limit(db: sqlite3.Connection) -> float:
 
 def start(db: sqlite3.Connection, claim_id: str, thread_id: str) -> None:
     """Start a claim that is waiting or was left for a handler."""
-    status = claim_row(db, claim_id)["status"]
+    claim = claim_row(db, claim_id)
+    status = claim["status"]
     if status == "in_progress":
         refuse("This claim is already in progress.")
     if status not in {"waiting", "needs_handler"}:
         refuse("This claim has already been decided.")
+    if claim["failures"]:
+        add_step(db, claim_id, NewStep(title="Trying again", detail=""))
     db.execute(
         "UPDATE claims SET status = 'in_progress', thread_id = ? WHERE claim_id = ?",
         (thread_id, claim_id),

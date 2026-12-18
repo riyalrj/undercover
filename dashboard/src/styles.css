@@ -173,7 +173,8 @@ main {
   vertical-align: -0.15rem;
 }
 
-.waiting {
+.waiting,
+.to_do {
   background: var(--marigold);
 }
 
@@ -186,8 +187,14 @@ main {
   background: var(--coral);
 }
 
-.decided {
+.decided,
+.done {
   background: var(--sea-green);
+}
+
+.needs_handler,
+.left_for_handler {
+  background: var(--raspberry);
 }
 
 @keyframes working {
@@ -234,6 +241,36 @@ main {
 .count {
   font-size: 1rem;
   font-weight: 600;
+}
+
+/* The agent's run */
+
+.run {
+  display: grid;
+  gap: 1rem;
+}
+
+.todos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--tint);
+}
+
+.todos li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Tables */

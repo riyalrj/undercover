@@ -58,6 +58,7 @@ def test_a_second_failure_leaves_it_for_a_handler(work, script, decision):
     assert [title for title in steps() if not title.endswith("result")] == [
         "Read the claim",
         "Couldn't finish, so back in the queue",
+        "Trying again",
         "Read the policy",
         "Couldn't finish, so left for a handler",
     ]

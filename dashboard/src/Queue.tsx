@@ -1,6 +1,7 @@
 import { listClaims, useApi } from "./api";
 import { DECISION_LABELS, STATUS_LABELS, label, money } from "./format";
 import { Problem } from "./Problem";
+import { RunPanel } from "./RunPanel";
 import { StatusMark } from "./StatusMark";
 import type { ClaimSummary, Status } from "./types";
 
@@ -63,6 +64,7 @@ export function Queue() {
       <title>Claims queue | UnderCover</title>
       <h1>Claims queue</h1>
       <Problem message={error} />
+      <RunPanel />
       {claims && (
         <>
           <QueueStrip claims={claims} />

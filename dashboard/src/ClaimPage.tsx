@@ -52,7 +52,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
           </dl>
           <DecisionPanel
             claim={claim}
-            latestStep={steps?.at(-1)?.title}
+            latest={steps?.at(-1)}
             onSignedOff={refresh}
           />
           <div className="columns">

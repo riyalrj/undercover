@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { CLAIM, CUSTOMER, HANDLERS, POLICY, stubBackend } from "./testing";
-import type { Claim, Decision } from "./types";
+import type { Claim, Decision, Step } from "./types";
 
 const URL = "/api/claims/CLM-1008";
 
@@ -37,6 +37,15 @@ const SIGNED: Claim = {
   },
   payment: { amount: 2240, paid_at: "2026-12-18T11:00:00+00:00" },
 };
+
+const FAILED: Step[] = [
+  {
+    step_id: 1,
+    title: "Couldn't finish, so back in the queue",
+    detail: "TimeoutError: no reply",
+    created_at: "2026-12-18T10:00:00+00:00",
+  },
+];
 
 async function open(claim: Claim, more: Record<string, unknown> = {}) {
   const replies: Record<string, unknown> = {
@@ -95,6 +104,28 @@ it("shows the claim in full", async () => {
 it("says when a claim hasn't been started", async () => {
   await open(CLAIM);
   expect(decision().getByText("No decision yet")).toBeDefined();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("says when a claim will be tried again", async () => {
+  await open({ ...CLAIM, failures: 1 }, { [`${URL}/steps`]: FAILED });
+  expect(decision().getByText("No decision yet")).toBeDefined();
+  expect(decision().getByRole("status").textContent).toContain(
+    "back in the queue to be tried again",
+  );
+  expect(decision().getByText("TimeoutError: no reply")).toBeDefined();
+});
+
+it("says when a claim is left for a handler, and why", async () => {
+  await open(
+    { ...CLAIM, status: "needs_handler", failures: 2 },
+    { [`${URL}/steps`]: FAILED },
+  );
+  expect(
+    decision().getByRole("heading", { name: "Left for a handler" }),
+  ).toBeDefined();
+  expect(decision().getByRole("status").textContent).toContain("in 2 tries");
+  expect(decision().getByText("TimeoutError: no reply")).toBeDefined();
   expect(screen.queryByRole("button")).toBeNull();
 });
 
