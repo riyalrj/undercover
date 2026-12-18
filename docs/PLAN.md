@@ -67,15 +67,15 @@ The backend owns every rule. The agent and the dashboard are both clients of its
 
 **Success criteria**
 
-- [ ] `uv run -m backend.seed` reports 25 waiting claims, and also works while the backend is running
-- [ ] `GET /api/claims` returns CLM-1001 to CLM-1025 in order, all waiting
-- [ ] `GET /api/claims/CLM-1001` returns the story, 3 items, 4 documents, $420.00 claimed and no decision
-- [ ] `GET /api/claims/CLM-1021/policy` returns the Premium plan with a $300 per-item limit and the Electronics Plus add-on with its $1,200 limit
-- [ ] `GET /api/claims/CLM-1002/customer` returns 2 earlier claims and no contact details or date of birth
-- [ ] An unknown claim id returns 404
-- [ ] A test reads the OpenAPI schema and confirms that every operation has an `operation_id`, a one-line description and no optional inputs. It covers the operations added later too
-- [ ] `git grep -n evals -- backend agent dashboard` finds nothing
-- [ ] `npm run check:python` passes
+- [x] `uv run -m backend.seed` reports 25 waiting claims, and also works while the backend is running
+- [x] `GET /api/claims` returns CLM-1001 to CLM-1025 in order, all waiting
+- [x] `GET /api/claims/CLM-1001` returns the story, 3 items, 4 documents, $420.00 claimed and no decision
+- [x] `GET /api/claims/CLM-1021/policy` returns the Premium plan with a $300 per-item limit and the Electronics Plus add-on with its $1,200 limit
+- [x] `GET /api/claims/CLM-1002/customer` returns 2 earlier claims and no contact details or date of birth
+- [x] An unknown claim id returns 404
+- [x] A test reads the OpenAPI schema and confirms that every operation has an `operation_id`, a one-line description and no optional inputs. It covers the operations added later too
+- [x] `git grep -n evals -- backend agent dashboard` finds nothing
+- [x] `npm run check:python` passes
 
 ## Phase 2: Deciding, paying and signing off
 
