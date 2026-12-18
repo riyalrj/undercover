@@ -198,11 +198,11 @@ With stub models, as tests:
 
 **Success criteria**
 
-- [ ] An end-to-end test follows a run: the list appears, items are ticked off, and the summary shows at the end
-- [ ] An end-to-end test follows a claim that fails twice and shows as left for a handler
-- [ ] `npm run check` passes
-- [ ] The three documents match the product: the statuses, the commands, the model, the manual and the two agents
-- [ ] On a free model, after a reset, `uv run -m agent --max-claims 3` works three claims on its own. The dashboard shows the list being ticked off and the sections each claim agent read, and 22 claims stay waiting
+- [x] An end-to-end test follows a run: the list appears, items are ticked off, and the summary shows at the end
+- [x] An end-to-end test follows a claim that fails twice and shows as left for a handler
+- [x] `npm run check` passes
+- [x] The three documents match the product: the statuses, the commands, the model, the manual and the two agents
+- [ ] On a free model, after a reset, `uv run -m agent --max-claims 3` works three claims on its own. The dashboard shows the list being ticked off and the sections each claim agent read, and 22 claims stay waiting. Not done yet: the day's 50 free requests were already used
 - [ ] On the default model, after a reset, `uv run -m agent --max-claims 5` does the same with five claims, and 20 stay waiting. **This needs credit on the OpenRouter account**, so it stays unticked until there is some
 
 At the end I reset the queue, so you start with 25 waiting claims.

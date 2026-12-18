@@ -1,6 +1,6 @@
 # Status
 
-The pilot in `docs/PLAN.md` is built, and the agent's harness in `docs/PLAN_HARNESS.md` is under way: phases 1 to 5 of 6 are done. The agent hasn't run on the default model yet, because the OpenRouter account has no credit. Free models stop at 50 requests a day.
+The pilot in `docs/PLAN.md` is built, and so is the agent's harness in `docs/PLAN_HARNESS.md`. It is tested with stub models. Runs with a real model are still to do: the day's 50 free requests were used up during the build, and the default model needs credit on the OpenRouter account.
 
 - `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them, to look up the policy wording and the claims manual by section, and to start, decide, pay and sign off a claim. It also keeps the agent's runs, each with its to-do list and summary. A payout over $1,000 can't be paid until a handler signs off
 - `agent/`: the UnderCover Agent, in two parts. The queue agent plans a run as a to-do list, hands over one claim at a time and writes a summary. Before it finishes, code checks that it hasn't missed a claim. A claim agent works one claim from a clean start: it reads the claim, looks up the sections it needs, decides the claim, pays it if it can and reports each step. A claim that fails goes back in the queue, and one that fails twice is left for a handler. Its instructions are in `backend/instructions/`

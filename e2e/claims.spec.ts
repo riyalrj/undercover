@@ -1,33 +1,5 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-
-/** Play the agent's part on one claim, through the API it uses. */
-function agent(request: APIRequestContext, claimId: string) {
-  const post = (action: string, data: object) =>
-    request.post(`/api/claims/${claimId}/${action}`, { data });
-  return {
-    start: () => post("start", { thread_id: "end-to-end" }),
-    step: (title: string) => post("steps", { title, detail: "" }),
-    approve: (payout: number) =>
-      post("decision", {
-        reason: "The wording covers this and the documents support it.",
-        policy_section: "10. How we work out your payment",
-        decision: "approve",
-        payout,
-      }),
-    pay: (amount: number) => post("payment", { amount }),
-  };
-}
-
-function queueRow(page: Page, claimId: string) {
-  return page
-    .getByRole("row")
-    .filter({ has: page.getByRole("link", { name: claimId }) });
-}
+import { expect, test } from "@playwright/test";
+import { agent, queueRow } from "./agent";
 
 test("a small claim goes straight through", async ({ page, request }) => {
   const work = agent(request, "CLM-1001");
@@ -77,4 +49,30 @@ test("a large claim waits for a handler", async ({ page, request }) => {
 
   const again = await work.pay(2240);
   expect(again.status()).toBe(409);
+});
+
+test("a claim that fails twice is left for a handler", async ({
+  page,
+  request,
+}) => {
+  const work = agent(request, "CLM-1010");
+  await work.start();
+  await work.fail("TimeoutError: no reply");
+  await page.goto("/");
+  await expect(queueRow(page, "CLM-1010")).toContainText("Waiting");
+
+  await work.start();
+  await expect(queueRow(page, "CLM-1010")).toContainText("In progress");
+  await work.fail("It finished without a decision.");
+  await expect(queueRow(page, "CLM-1010")).toContainText("Left for a handler");
+
+  await page.getByRole("link", { name: "CLM-1010" }).click();
+  const decision = page.getByRole("region", { name: "Decision" });
+  await expect(decision).toContainText("Left for a handler");
+  await expect(decision).toContainText("It finished without a decision.");
+  await expect(page.getByRole("listitem")).toHaveText([
+    /^Couldn't finish, so back in the queue/,
+    /^Trying again/,
+    /^Couldn't finish, so left for a handler/,
+  ]);
 });
