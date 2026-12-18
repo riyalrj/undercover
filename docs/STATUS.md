@@ -1,9 +1,9 @@
 # Status
 
-The pilot in `docs/PLAN.md` is built, and the agent's harness in `docs/PLAN_HARNESS.md` is under way: phases 1 to 3 of 6 are done. The dashboard doesn't show the to-do list yet. The agent hasn't run on the default model yet, because the OpenRouter account has no credit. Free models stop at 50 requests a day.
+The pilot in `docs/PLAN.md` is built, and the agent's harness in `docs/PLAN_HARNESS.md` is under way: phases 1 to 4 of 6 are done. The dashboard doesn't show the to-do list yet. The agent hasn't run on the default model yet, because the OpenRouter account has no credit. Free models stop at 50 requests a day.
 
 - `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them, to look up the policy wording and the claims manual by section, and to start, decide, pay and sign off a claim. It also keeps the agent's runs, each with its to-do list and summary. A payout over $1,000 can't be paid until a handler signs off
-- `agent/`: the UnderCover Agent, in two parts. The queue agent plans a run as a to-do list, hands over one claim at a time and writes a summary. A claim agent works one claim from a clean start: it reads the claim, looks up the sections it needs, decides the claim, pays it if it can and reports each step. A claim that fails goes back in the queue, and one that fails twice is left for a handler. Its instructions are in `backend/instructions/`
+- `agent/`: the UnderCover Agent, in two parts. The queue agent plans a run as a to-do list, hands over one claim at a time and writes a summary. Before it finishes, code checks that it hasn't missed a claim. A claim agent works one claim from a clean start: it reads the claim, looks up the sections it needs, decides the claim, pays it if it can and reports each step. A claim that fails goes back in the queue, and one that fails twice is left for a handler. Its instructions are in `backend/instructions/`
 - `dashboard/`: the queue, with where each claim stands; a page for each claim, with its evidence, the decision, the agent's steps as they happen and the sign-off; and the agent's instructions, read only
 - `e2e/`: tests of the whole app, which run beside it on their own ports and database
 

@@ -3,6 +3,7 @@ import sys
 import pytest
 
 from agent import __main__ as command
+from agent import api
 from agent.queue import waiting
 
 
@@ -78,3 +79,12 @@ def test_a_refusal_is_explained(run, models, script, decision):
 def test_a_claim_and_a_cap_do_not_go_together(run):
     with pytest.raises(SystemExit):
         run("CLM-1001", "--max-claims", "2")
+
+
+def test_a_claim_left_by_a_run_that_died(run, models, script, decision):
+    api.post("/api/claims/CLM-1004/start", {"thread_id": "a run that died"})
+    models(script(decision("decline", 0), "Declined."))
+    assert run("CLM-1004") == [
+        "CLM-1004: failed, back in the queue. An earlier run stopped partway.",
+        "CLM-1004: declined",
+    ]

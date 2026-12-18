@@ -5,7 +5,7 @@ import sys
 
 from agent import api
 from agent.main import work
-from agent.queue import run_queue, waiting
+from agent.queue import recover, run_queue, waiting
 
 
 def main() -> None:
@@ -16,6 +16,7 @@ def main() -> None:
     choice.add_argument("--max-claims", type=int, help="leave the rest waiting")
     options = parser.parse_args()
     try:
+        recover(options.claim_id)
         if options.claim_id:
             print(work(options.claim_id))
         elif count := len(waiting()):

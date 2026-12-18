@@ -4,8 +4,11 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
-from langchain.agents import create_agent
+from langchain.agents import AgentState, create_agent
+from langchain.agents.middleware import AgentMiddleware, after_model
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import BaseTool, tool
+from langgraph.runtime import Runtime
 
 from agent import api, main
 
@@ -42,6 +45,53 @@ class Run:
 def waiting() -> list[dict[str, Any]]:
     """Return the waiting claims, in queue order."""
     return [claim for claim in api.get("/api/claims") if claim["status"] == "waiting"]
+
+
+def recover(claim_id: str | None) -> None:
+    """Settle one claim, or any claim, that an earlier run left in progress."""
+    for claim in api.get("/api/claims"):
+        if claim["status"] == "in_progress" and claim_id in {None, claim["claim_id"]}:
+            report = main.settle(claim["claim_id"], "An earlier run stopped partway.")
+            print(report, flush=True)
+
+
+def unfinished(run: Run) -> str:
+    """Say which claims the run has missed and which to-do items are still open."""
+    claims = waiting()
+    again = [claim for claim in claims if claim["claim_id"] in run.taken]
+    new = [claim for claim in claims if claim["claim_id"] not in run.taken]
+    missed = [
+        claim["claim_id"] + (" (failed once)" if claim["failures"] else "")
+        for claim in again + new[: run.max_claims - len(run.taken)]
+    ]
+    todos = api.get("/api/runs/latest")["todos"]
+    items = [t["content"] for t in todos if t["status"] in {"to_do", "in_progress"}]
+    reminders = []
+    if missed:
+        reminders.append(f"These claims are still waiting: {', '.join(missed)}.")
+    if items:
+        reminders.append(f"Your to-do list still has open items: {'; '.join(items)}.")
+    return " ".join(reminders)
+
+
+def finishing_check(run: Run) -> AgentMiddleware:
+    """Send the agent back to work if it stops with something left to do."""
+    sent: set[str] = set()
+
+    @after_model(can_jump_to=["model"])
+    def check(state: AgentState, _: Runtime) -> dict[str, Any] | None:
+        last = state["messages"][-1]
+        if isinstance(last, AIMessage) and last.tool_calls:
+            return None
+        reminder = unfinished(run)
+        # The same reminder twice means the agent is ignoring it, so let it finish.
+        if not reminder or reminder in sent:
+            return None
+        sent.add(reminder)
+        ask = f"{reminder} Deal with this, then write your summary again."
+        return {"messages": [HumanMessage(ask)], "jump_to": "model"}
+
+    return check
 
 
 def queue_tools(run: Run) -> list[BaseTool]:
@@ -92,16 +142,21 @@ def run_queue(max_claims: int) -> str:
         main.model(),
         tools=queue_tools(run),
         system_prompt=api.get("/api/instructions")["queue"],
-        middleware=[main.retries()],
+        middleware=[main.retries(), finishing_check(run)],
     )
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": "Work the queue."}]},
-        config={
-            # One claim at a time, even if the model asks for several at once.
-            "max_concurrency": 1,
-            "recursion_limit": STEPS_TO_PLAN + STEPS_PER_CLAIM * max_claims,
-        },
-    )
-    summary = result["messages"][-1].text
-    api.post(f"/api/runs/{run.run_id}/finish", {"summary": summary})
+    summary = "The run was stopped before it finished."
+    try:
+        result = agent.invoke(
+            {"messages": [{"role": "user", "content": "Work the queue."}]},
+            config={
+                # One claim at a time, even if the model asks for several at once.
+                "max_concurrency": 1,
+                "recursion_limit": STEPS_TO_PLAN + STEPS_PER_CLAIM * max_claims,
+            },
+        )
+        summary = result["messages"][-1].text or "The agent didn't write a summary."
+    except Exception as error:
+        summary = f"The run stopped early. {main.describe(error)}"
+    finally:
+        api.post(f"/api/runs/{run.run_id}/finish", {"summary": summary})
     return summary

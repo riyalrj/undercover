@@ -122,6 +122,11 @@ def settle(claim_id: str, problem: str) -> str:
     return f"{claim_id}: {outcome(claim)}"
 
 
+def describe(error: Exception) -> str:
+    """Name an error and give the start of its message."""
+    return f"{type(error).__name__}: {shorten(str(error), 200)}"
+
+
 def work(claim_id: str) -> str:
     """Work one claim from a clean start, whatever goes wrong, and say how it ended."""
     problem = "It finished without a decision."
@@ -130,5 +135,5 @@ def work(claim_id: str) -> str:
     except api.Refused:
         raise
     except Exception as error:
-        problem = f"{type(error).__name__}: {shorten(str(error), 200)}"
+        problem = describe(error)
     return settle(claim_id, problem)

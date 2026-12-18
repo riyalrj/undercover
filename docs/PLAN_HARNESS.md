@@ -160,14 +160,14 @@ With stub models, as tests:
 
 With stub models, as tests:
 
-- [ ] A stub that finishes after two of three claims is told which one it missed, works it and then finishes
-- [ ] With a cap of 2 and both claims worked, the other 23 aren't reported as missed
-- [ ] A claim that failed once and wasn't tried again is reported as missed
-- [ ] A stub that finishes with an open to-do item is asked to update its list
-- [ ] A stub that ignores the reminder doesn't loop, and the run still finishes
-- [ ] A claim left in progress by a dead run is back in the queue when the next run starts, and is left for a handler if that was its second failure. Running that claim by name works it
-- [ ] When the queue agent's model keeps failing, the run is closed with the reason and no claim is in progress
-- [ ] `npm run check:python` passes
+- [x] A stub that finishes after two of three claims is told which one it missed, works it and then finishes
+- [x] With a cap of 2 and both claims worked, the other 23 aren't reported as missed
+- [x] A claim that failed once and wasn't tried again is reported as missed
+- [x] A stub that finishes with an open to-do item is asked to update its list
+- [x] A stub that ignores the reminder doesn't loop, and the run still finishes
+- [x] A claim left in progress by a dead run is back in the queue when the next run starts, and is left for a handler if that was its second failure. Running that claim by name works it
+- [x] When the queue agent's model keeps failing, the run is closed with the reason and no claim is in progress
+- [x] `npm run check:python` passes
 
 ## Phase 5: The dashboard
 
