@@ -1,5 +1,4 @@
-from collections.abc import Iterator
-from contextlib import nullcontext
+from collections.abc import Callable, Iterator
 
 import httpx
 import pytest
@@ -8,9 +7,10 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
+from sqlalchemy import delete
 
 from agent import api, main, model, service
-from backend import agent_service
+from backend import agent_service, database
 from backend.main import app
 from backend.seed import seed
 
@@ -43,6 +43,26 @@ class StubModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
 
+class Team(BaseChatModel):
+    """Gives each claim a stub model of its own, so they can be worked in any order."""
+
+    members: dict[str, StubModel]
+    other: Callable[[], StubModel]
+
+    @property
+    def _llm_type(self):
+        return "stub team"
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    def _generate(self, messages, *args, **kwargs):
+        claim_id = messages[1].text.removeprefix("Decide claim ").rstrip(".")
+        if claim_id not in self.members:
+            self.members[claim_id] = self.other()
+        return self.members[claim_id]._generate(messages)
+
+
 @pytest.fixture(autouse=True)
 def backend(tmp_path, monkeypatch):
     """Point the agent at a backend with its own database, and don't wait to retry."""
@@ -58,7 +78,7 @@ def backend(tmp_path, monkeypatch):
 def checkpointer(monkeypatch):
     """Save the claims' progress in memory."""
     saver = InMemorySaver()
-    monkeypatch.setattr(main, "progress", lambda: nullcontext(saver))
+    monkeypatch.setattr(main, "progress", lambda: saver)
     return saver
 
 
@@ -127,7 +147,7 @@ def decision():
 
 @pytest.fixture
 def models(monkeypatch):
-    """Give each agent that starts the next of these stub models."""
+    """Give each claim that is worked the next of these stub models."""
 
     def use(*llms):
         following = iter(llms)
@@ -142,20 +162,30 @@ def work(models):
 
     def run(llm, claim_id="CLM-1001"):
         models(llm)
-        return main.work(claim_id)
+        return main.work(claim_id, None).line
 
     return run
 
 
 @pytest.fixture
-def todos():
-    """Make a call to write_todos, with each claim's status."""
+def team(monkeypatch, script, decision):
+    """Give claims stub models by their ids. The others decline their claim."""
 
-    def make(**statuses):
-        items = [
-            {"content": name.replace("_", "-"), "status": status}
-            for name, status in statuses.items()
-        ]
-        return "write_todos", {"todos": items}
+    def use(members=None, other=lambda: script(decision("decline", 0))):
+        team = Team(members=dict(members or {}), other=other)
+        monkeypatch.setattr(model, "chat_model", lambda: team)
+        return team.members
 
-    return make
+    return use
+
+
+@pytest.fixture
+def only():
+    """Keep these claims in the queue and no others."""
+
+    def keep(*claim_ids):
+        claims = database.claims
+        with database.connect() as db:
+            db.execute(delete(claims).where(claims.c.claim_id.not_in(claim_ids)))
+
+    return keep

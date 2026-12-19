@@ -1,8 +1,10 @@
-"""The UnderCover Agent, at work on one claim."""
+"""The harness: it works one claim from where it stands, whatever goes wrong."""
 
 import os
+from collections import defaultdict
 from textwrap import shorten
-from typing import Any
+from threading import Lock
+from typing import Any, NamedTuple
 from uuid import uuid4
 
 from langchain_core.messages import HumanMessage
@@ -14,15 +16,32 @@ from agent import api, model
 from agent.graph import MAX_MODEL_CALLS, claim_graph, progress
 from agent.meter import Meter
 
+# Held by whoever is working a claim in this process, so that a dispatch and a sign-off
+# never work the same one at once.
+locks: defaultdict[str, Lock] = defaultdict(Lock)
 
-def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
-    """Trace a claim's work in one Langfuse session, if Langfuse's keys are set."""
+
+class Report(NamedTuple):
+    """How the work on a claim ended."""
+
+    line: str
+    back_in_the_queue: bool = False
+
+
+def tracing(claim_id: str, thread_id: str, run_id: int | None) -> RunnableConfig:
+    """Trace a claim's work in one Langfuse session, if Langfuse's keys are set.
+
+    The tag finds the claims of a whole run together.
+    """
     if not os.getenv("LANGFUSE_SECRET_KEY"):
         return {}
+    metadata: dict[str, Any] = {"langfuse_session_id": f"{claim_id} {thread_id}"}
+    if run_id:
+        metadata["langfuse_tags"] = [f"run-{run_id}"]
     return {
         "run_name": claim_id,
         "callbacks": [CallbackHandler()],
-        "metadata": {"langfuse_session_id": f"{claim_id} {thread_id}"},
+        "metadata": metadata,
     }
 
 
@@ -30,22 +49,21 @@ def run(claim: dict[str, Any], meter: Meter) -> None:
     """Take a claim as far as it can go: decided, waiting for a sign-off or paid."""
     claim_id, thread_id = claim["claim_id"], claim["thread_id"]
     config: RunnableConfig = {
-        **tracing(claim_id, thread_id),
+        **tracing(claim_id, thread_id, meter.run_id),
         "configurable": {"thread_id": thread_id},
         "recursion_limit": 3 * MAX_MODEL_CALLS,
         # One tool at a time, so the first of two decisions is the one that counts.
         "max_concurrency": 1,
     }
-    with progress() as checkpointer:
-        graph = claim_graph(claim_id, model.chat_model(), checkpointer, meter)
-        if claim["sign_off"]:
-            signed_off_by = claim["sign_off"]["handler_name"]
-            step = Command(resume={"handler": signed_off_by})
-        elif graph.get_state(config).values:
-            step = None  # LangGraph carries on from the last saved step.
-        else:
-            step = {"messages": [HumanMessage(f"Decide claim {claim_id}.")]}
-        graph.invoke(step, config, durability="sync")
+    graph = claim_graph(claim_id, model.chat_model(), progress(), meter)
+    if claim["sign_off"]:
+        signed_off_by = claim["sign_off"]["handler_name"]
+        step = Command(resume={"handler": signed_off_by})
+    elif graph.get_state(config).values:
+        step = None  # LangGraph carries on from the last saved step.
+    else:
+        step = {"messages": [HumanMessage(f"Decide claim {claim_id}.")]}
+    graph.invoke(step, config, durability="sync")
 
 
 def outcome(claim: dict[str, Any]) -> str:
@@ -60,48 +78,70 @@ def outcome(claim: dict[str, Any]) -> str:
     return f"{approved}, {'waiting for sign-off' if waiting else 'not paid yet'}"
 
 
-def settle(claim_id: str, problem: str) -> str:
+def settle(claim_id: str, problem: str) -> Report:
     """Put a claim back if it wasn't decided, and say how the work on it ended."""
     url = f"/api/claims/{claim_id}"
     claim = api.get(url)
     if claim["outcome"]:
         unpaid = claim["status"] == "in_progress"
-        return f"{claim_id}: {outcome(claim)}" + (f". {problem}" if unpaid else "")
+        ending = outcome(claim) + (f". {problem}" if unpaid else "")
+        return Report(f"{claim_id}: {ending}")
     claim = api.post(f"{url}/failure", {"reason": problem})
     again = claim["status"] == "waiting"
     ending = "back in the queue" if again else "left for a handler"
-    return f"{claim_id}: failed, {ending}. {problem}"
+    return Report(f"{claim_id}: failed, {ending}. {problem}", again)
 
 
-def describe(error: Exception) -> str:
+def describe(error: BaseException) -> str:
     """Name an error and give the start of its message."""
     return f"{type(error).__name__}: {shorten(str(error), 200)}"
 
 
-def carry_on(claim: dict[str, Any]) -> str:
-    """Work a claim in progress, whatever goes wrong, and say how it ended."""
+def carry_on(claim: dict[str, Any], run_id: int | None) -> Report:
+    """Work a claim in progress, and settle it unless the model is too busy."""
+    claim_id = claim["claim_id"]
     problem = "It finished without a decision."
-    meter = Meter(claim["claim_id"], None)
+    meter = Meter(claim_id, run_id)
     try:
         run(claim, meter)
+    except model.BUSY:
+        raise
     except Exception as error:
         problem = describe(error)
-    report = settle(claim["claim_id"], problem)
-    meter.record()
-    return report
+    finally:
+        meter.record()
+    return settle(claim_id, problem)
 
 
-def work(claim_id: str) -> str:
-    """Work a claim from where it stands, and say how it ended."""
+def start(claim_id: str) -> dict[str, Any]:
+    """Start a claim, unless it is already in progress, and return it."""
     url = f"/api/claims/{claim_id}"
     claim = api.get(url)
-    if claim["status"] != "in_progress":
-        claim = api.post(f"{url}/start", {"thread_id": str(uuid4())})
-    return carry_on(claim)
+    if claim["status"] == "in_progress":
+        return claim
+    return api.post(f"{url}/start", {"thread_id": str(uuid4())})
+
+
+def work(claim_id: str, run_id: int | None) -> Report:
+    """Work a claim from where it stands, and say how it ended.
+
+    This is the one way to the claim agent. A rate limit or a timeout is let through,
+    with the claim still in progress, so that working it again carries on.
+    """
+    if not locks[claim_id].acquire(blocking=False):
+        return Report(f"{claim_id}: skipped, as it is being paid after a sign-off")
+    try:
+        return carry_on(start(claim_id), run_id)
+    except api.Refused as refusal:
+        return Report(f"{claim_id}: {refusal}")
+    finally:
+        locks[claim_id].release()
 
 
 def resume(claim_id: str) -> str | None:
     """Carry on with a claim that a handler has signed off, and with no other."""
-    claim = api.get(f"/api/claims/{claim_id}")
-    signed_off = claim["status"] == "in_progress" and claim["sign_off"]
-    return carry_on(claim) if signed_off else None
+    with locks[claim_id]:
+        claim = api.get(f"/api/claims/{claim_id}")
+        if claim["status"] == "in_progress" and claim["sign_off"]:
+            return carry_on(claim, None).line
+    return None

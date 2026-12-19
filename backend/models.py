@@ -2,7 +2,13 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    Field,
+    model_validator,
+)
 
 Amount = Annotated[
     float,
@@ -10,12 +16,15 @@ Amount = Annotated[
     AfterValidator(lambda amount: round(amount, 2)),
 ]
 Text = Annotated[str, Field(min_length=1)]
+# What a run spent on a claim that it hasn't started is nothing.
+Spent = Annotated[float, BeforeValidator(lambda total: total or 0)]
 Status = Literal[
     "waiting", "in_progress", "awaiting_sign_off", "decided", "needs_handler"
 ]
 Decision = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]
-TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+RunStatus = Literal["running", "finished", "stopped"]
+Agents = Annotated[int, Field(ge=1, le=25)]
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",
@@ -188,46 +197,51 @@ class Section(BaseModel):
 
 
 class Instructions(BaseModel):
-    """The agent's instructions for running the queue and working a claim."""
+    """The agent's instructions for working a claim."""
 
-    queue: str
     claim: str
 
 
-class Todo(BaseModel):
-    """An item on the agent's to-do list."""
+class RunClaim(BaseModel):
+    """A claim in a run: where it stands now, and what the run spent on it."""
 
-    content: Text
-    status: TodoStatus
+    claim_id: str
+    summary: str
+    status: Status
+    decision: Decision | None
+    payout: float | None
+    started_at: str | None
+    seconds: Spent
+    cost: Spent
 
 
-class Run(BaseModel):
-    """A run of the agent over the queue."""
+class Dispatch(BaseModel):
+    """A dispatch, with its claims, its model cost and how long it took."""
 
     run_id: int
-    max_claims: int
-    todos: list[Todo]
-    summary: str | None
+    status: RunStatus
+    agents: int
+    model: str
+    reasoning_effort: str
     started_at: str
     finished_at: str | None
+    seconds: float | None
+    cost: float
+    claims: list[RunClaim]
 
 
 class NewRun(BaseModel):
-    """The most claims that a run can work."""
+    """The run whose record has been started."""
 
-    max_claims: Annotated[int, Field(ge=1)]
-
-
-class NewTodos(BaseModel):
-    """The whole to-do list, as it now stands."""
-
-    todos: list[Todo]
+    run_id: int
 
 
-class NewSummary(BaseModel):
-    """How a run went, for the handlers."""
+class NewDispatch(BaseModel):
+    """How many claim agents work at once, and the model they use."""
 
-    summary: Text
+    agents: Agents
+    model: Text
+    reasoning_effort: Text
 
 
 class NewStart(BaseModel):

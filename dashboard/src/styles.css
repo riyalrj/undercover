@@ -173,8 +173,7 @@ main {
   vertical-align: -0.15rem;
 }
 
-.waiting,
-.to_do {
+.waiting {
   background: var(--marigold);
 }
 
@@ -187,13 +186,11 @@ main {
   background: var(--coral);
 }
 
-.decided,
-.done {
+.decided {
   background: var(--sea-green);
 }
 
-.needs_handler,
-.left_for_handler {
+.needs_handler {
   background: var(--raspberry);
 }
 
@@ -243,14 +240,14 @@ main {
   font-weight: 600;
 }
 
-/* The agent's run */
+/* The latest dispatch */
 
 .run {
   display: grid;
   gap: 1rem;
 }
 
-.todos {
+.run-claims {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
   gap: 0.35rem 1.25rem;
@@ -259,7 +256,7 @@ main {
   list-style: none;
 }
 
-.todos li {
+.run-claims li {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -268,7 +265,7 @@ main {
   background: var(--tint);
 }
 
-.todos li > span:first-child {
+.run-claims li > span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }

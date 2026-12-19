@@ -24,7 +24,7 @@ test("a small claim goes straight through", async ({ page, request }) => {
 
   await work.start();
   await expect(queueRow(page, "CLM-1001")).toContainText("In progress");
-  await page.getByRole("link", { name: "CLM-1001" }).click();
+  await queueRow(page, "CLM-1001").getByRole("link").click();
   const decision = page.getByRole("region", { name: "Decision" });
   await expect(decision).toContainText("The agent is working on this claim");
 
@@ -86,7 +86,7 @@ test("a claim that fails twice is left for a handler", async ({
   await work.fail("It finished without a decision.");
   await expect(queueRow(page, "CLM-1010")).toContainText("Left for a handler");
 
-  await page.getByRole("link", { name: "CLM-1010" }).click();
+  await queueRow(page, "CLM-1010").getByRole("link").click();
   const decision = page.getByRole("region", { name: "Decision" });
   await expect(decision).toContainText("Left for a handler");
   await expect(decision).toContainText("It finished without a decision.");

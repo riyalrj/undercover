@@ -1,6 +1,6 @@
 export type Status =
   "waiting" | "in_progress" | "awaiting_sign_off" | "decided" | "needs_handler";
-export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
+export type RunStatus = "running" | "finished" | "stopped";
 export type Decision = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
@@ -94,16 +94,30 @@ export interface Step {
   created_at: string;
 }
 
-export interface Run {
+export interface RunClaim {
+  claim_id: string;
+  summary: string;
+  status: Status;
+  decision: Decision | null;
+  payout: number | null;
+  started_at: string | null;
+  seconds: number;
+  cost: number;
+}
+
+export interface Dispatch {
   run_id: number;
-  max_claims: number;
-  todos: { content: string; status: TodoStatus }[];
-  summary: string | null;
+  status: RunStatus;
+  agents: number;
+  model: string;
+  reasoning_effort: string;
   started_at: string;
   finished_at: string | null;
+  seconds: number | null;
+  cost: number;
+  claims: RunClaim[];
 }
 
 export interface Instructions {
-  queue: string;
   claim: string;
 }

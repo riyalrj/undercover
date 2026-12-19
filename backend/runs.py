@@ -1,42 +1,99 @@
-"""The agent's runs over the queue, each with its to-do list and summary."""
+"""The agent's runs over the claims, with what each one took and how it went."""
 
+from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import Connection, insert, select, update
+from sqlalchemy import Connection, func, insert, select, update
 
 from backend.claims import now
-from backend.database import runs
-from backend.models import Run, Todo
+from backend.database import claims, run_claims, runs, work
+from backend.models import Dispatch, NewDispatch, RunClaim
 
 
-def latest(db: Connection) -> Run | None:
-    """Return the run that started last, if there has been one."""
+def stop(db: Connection) -> None:
+    """Mark any run that is still open as stopped. Only one runs at a time."""
+    left = runs.c.status == "running"
+    db.execute(update(runs).where(left).values(status="stopped"))
+
+
+def record(db: Connection, claim_ids: list[str], **settings: Any) -> int:
+    """Start the record of a run over these claims, and return its id."""
+    stop(db)
+    new = insert(runs).values(started_at=now(), **settings).returning(runs.c.run_id)
+    run_id = db.execute(new).scalar_one()
+    if claim_ids:
+        places = [
+            {"run_id": run_id, "claim_id": claim_id, "place": place}
+            for place, claim_id in enumerate(claim_ids)
+        ]
+        db.execute(insert(run_claims).values(places))
+    return run_id
+
+
+def record_dispatch(db: Connection, new: NewDispatch) -> int:
+    """Start a dispatch over every claim left in progress and every waiting one."""
+    started = claims.c.status == "in_progress"
+    to_work = db.execute(
+        select(claims.c.claim_id)
+        .where(started | (claims.c.status == "waiting"))
+        .order_by(
+            started.desc(),
+            claims.c.filed["submitted_on"].as_string(),
+            claims.c.claim_id,
+        )
+    )
+    return record(db, list(to_work.scalars()), **new.model_dump())
+
+
+def list_claims(db: Connection, run_id: int) -> list[RunClaim]:
+    """Return a run's claims in order, each with what the run spent on it."""
+    spent = (
+        select(
+            work.c.claim_id,
+            func.min(work.c.started_at).label("started_at"),
+            func.sum(work.c.seconds).label("seconds"),
+            func.sum(work.c.cost).label("cost"),
+        )
+        .where(work.c.run_id == run_id)
+        .group_by(work.c.claim_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(claims, spent)
+        .join(run_claims, run_claims.c.claim_id == claims.c.claim_id)
+        .outerjoin(spent, spent.c.claim_id == claims.c.claim_id)
+        .where(run_claims.c.run_id == run_id)
+        .order_by(run_claims.c.place)
+    ).mappings()
+    return [RunClaim.model_validate({**row["filed"], **row}) for row in rows]
+
+
+def finish(db: Connection, run_id: int) -> None:
+    """Record that a run has worked all its claims."""
+    change = update(runs).where(runs.c.run_id == run_id)
+    done = db.execute(change.values(status="finished", finished_at=now()))
+    if not done.rowcount:
+        raise HTTPException(404, f"There is no run {run_id}.")
+
+
+def length(run: dict[str, Any]) -> float | None:
+    """Return how long a finished run took, in seconds."""
+    if not run["finished_at"]:
+        return None
+    started, finished = (
+        datetime.fromisoformat(run[name]) for name in ("started_at", "finished_at")
+    )
+    return (finished - started).total_seconds()
+
+
+def latest_dispatch(db: Connection) -> Dispatch | None:
+    """Return the dispatch that started last, if there has been one."""
     query = select(runs).order_by(runs.c.run_id.desc()).limit(1)
     row = db.execute(query).mappings().one_or_none()
-    return Run.model_validate(dict(row)) if row else None
-
-
-def start(db: Connection, max_claims: int) -> Run:
-    """Start a run that works up to a number of claims."""
-    new = insert(runs).values(max_claims=max_claims, started_at=now())
-    return Run.model_validate(dict(db.execute(new.returning(runs)).mappings().one()))
-
-
-def save(db: Connection, run_id: int, **changes: Any) -> Run:
-    """Save how a run is going and return it, or a 404 if there isn't one."""
-    change = update(runs).where(runs.c.run_id == run_id).values(**changes)
-    row = db.execute(change.returning(runs)).mappings().one_or_none()
     if row is None:
-        raise HTTPException(404, f"There is no run {run_id}.")
-    return Run.model_validate(dict(row))
-
-
-def write_todos(db: Connection, run_id: int, todos: list[Todo]) -> Run:
-    """Replace a run's to-do list."""
-    return save(db, run_id, todos=[todo.model_dump() for todo in todos])
-
-
-def finish(db: Connection, run_id: int, summary: str) -> Run:
-    """Finish a run with its summary."""
-    return save(db, run_id, summary=summary, finished_at=now())
+        return None
+    run = dict(row)
+    worked = list_claims(db, run["run_id"])
+    cost = sum(claim.cost for claim in worked)
+    return Dispatch(**run, claims=worked, cost=cost, seconds=length(run))

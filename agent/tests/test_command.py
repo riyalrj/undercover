@@ -1,9 +1,10 @@
 import sys
 
 import pytest
+from langchain_core.exceptions import ModelRateLimitError
 
 from agent import __main__ as command
-from agent.queue import waiting
+from agent import api
 
 
 @pytest.fixture
@@ -21,7 +22,9 @@ def run(monkeypatch, capsys):
 def test_one_claim(run, models, script, decision):
     models(script(decision("approve", 420)))
     assert run("CLM-1001") == ["CLM-1001: approved $420.00, paid"]
-    assert len(waiting()) == 24
+    statuses = [claim["status"] for claim in api.get("/api/claims")]
+    assert statuses == ["decided", *["waiting"] * 24]
+    assert api.get("/api/dispatches/latest") is None
 
 
 def test_a_failed_claim_can_be_repeated_by_name(run, models, script, decision):
@@ -37,33 +40,11 @@ def test_a_failed_claim_can_be_repeated_by_name(run, models, script, decision):
     ]
 
 
-def test_the_queue_with_a_cap(run, models, script, decision):
-    models(
-        script(
-            *[("work_claim", {"claim_id": f"CLM-100{n}"}) for n in (1, 2, 3)],
-            "Worked two claims.",
-        ),
-        script(decision("approve", 2240)),
-        script(decision("refer", 0)),
-    )
-    assert run("--max-claims", "2") == [
-        "CLM-1001: approved $2,240.00, waiting for sign-off",
-        "CLM-1002: referred",
-        "Worked two claims.",
-    ]
-    assert len(waiting()) == 23
-
-
-def test_the_whole_queue(run, models, script, decision):
-    claims = [claim["claim_id"] for claim in waiting()]
-    models(
-        script(*[("work_claim", {"claim_id": each}) for each in claims], "All done."),
-        *[script(decision("decline", 0)) for _ in claims],
-    )
-    lines = run()
-    assert len(lines) == 26
-    assert lines[-1] == "All done."
-    assert run() == ["No claims are waiting."]
+def test_a_busy_model_is_waited_for(run, models, script, decision):
+    limited = ModelRateLimitError("429 Too Many Requests")
+    models(script(("read_claim", {}), limited), script(decision("decline", 0)))
+    assert run("CLM-1001") == ["CLM-1001: declined"]
+    assert len(api.get("/api/claims/CLM-1001/steps")) == 4
 
 
 def test_a_refusal_is_explained(run, models, script, decision):
@@ -75,6 +56,7 @@ def test_a_refusal_is_explained(run, models, script, decision):
         run("CLM-9999")
 
 
-def test_a_claim_and_a_cap_do_not_go_together(run):
+def test_it_needs_a_claim(run, capsys):
     with pytest.raises(SystemExit):
-        run("CLM-1001", "--max-claims", "2")
+        run()
+    assert "the following arguments are required: claim_id" in capsys.readouterr().err

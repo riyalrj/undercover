@@ -4,7 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
-from agent import api, meter
+from agent import api, dispatcher, meter
 from backend import database
 
 THREE_DAYS = 3 * 24 * 60 * 60
@@ -105,3 +105,28 @@ def test_a_claim_that_is_killed_keeps_what_it_had_recorded(work, script):
     with pytest.raises(KeyboardInterrupt):
         work(llm)
     assert [cost for *_, cost in at_the_end] == [0.002, 0.004]
+
+
+def test_claims_worked_at_once_keep_their_own_costs(team, only, script, decision):
+    costs = {"CLM-1001": 0.001, "CLM-1002": 0.002, "CLM-1003": 0.004}
+    only(*costs)
+    team(
+        {
+            claim_id: script(
+                priced(("read_claim", {}), cost), priced(decision("decline", 0), cost)
+            )
+            for claim_id, cost in costs.items()
+        }
+    )
+    dispatcher.dispatch(3)
+    claims = api.get("/api/dispatches/latest")["claims"]
+    assert {claim["claim_id"]: claim["cost"] for claim in claims} == {
+        claim_id: 2 * cost for claim_id, cost in costs.items()
+    }
+
+
+def test_a_claim_worked_by_name_has_no_run(work, script, decision):
+    work(script(priced(decision("decline", 0), 0.002)))
+    with database.connect() as db:
+        runs = db.execute(select(database.work.c.run_id)).scalars()
+        assert list(runs) == [None, None]

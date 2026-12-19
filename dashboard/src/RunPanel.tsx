@@ -1,68 +1,70 @@
-import { getLatestRun, useApi } from "./api";
+import { getLatestDispatch, useApi } from "./api";
 import { moment } from "./format";
 import { StatusMark } from "./StatusMark";
-import type { Run } from "./types";
+import type { Dispatch, RunClaim, RunStatus } from "./types";
 
-function Facts({ run }: Readonly<{ run: Run }>) {
-  const done = run.todos.filter((todo) => todo.status === "done").length;
+const TITLES: Record<RunStatus, string> = {
+  running: "The agent is working the queue",
+  finished: "The latest dispatch",
+  stopped: "The latest dispatch was stopped",
+};
+
+function Facts({ dispatch }: Readonly<{ dispatch: Dispatch }>) {
   return (
     <dl className="facts">
       <div>
-        <dt>Items done</dt>
-        <dd>
-          {done} of {run.todos.length}
-        </dd>
+        <dt>Claims</dt>
+        <dd>{dispatch.claims.length}</dd>
       </div>
       <div>
-        <dt>Claims in this run</dt>
-        <dd>Up to {run.max_claims}</dd>
+        <dt>Claim agents at once</dt>
+        <dd>{dispatch.agents}</dd>
       </div>
       <div>
         <dt>Started</dt>
-        <dd>{moment(run.started_at)}</dd>
+        <dd>{moment(dispatch.started_at)}</dd>
       </div>
-      {run.finished_at && (
-        <div>
-          <dt>Finished</dt>
-          <dd>{moment(run.finished_at)}</dd>
-        </div>
-      )}
     </dl>
   );
 }
 
-/** The agent's run over the queue: its to-do list, then its summary. */
-export function RunPanel() {
-  const { data } = useApi(getLatestRun, { live: true });
-  if (!data) return null;
-  const { run } = data;
-  if (!run)
-    return (
-      <section className="panel run" aria-label="The agent's run">
-        <h2>The agent hasn&apos;t run yet</h2>
-        <p>Its to-do list appears here when it starts.</p>
-      </section>
-    );
+function Claims({ claims }: Readonly<{ claims: RunClaim[] }>) {
   return (
-    <section className="panel run" aria-label="The agent's run">
-      <h2>
-        {run.finished_at
-          ? "The agent's latest run"
-          : "The agent is working the queue"}
-      </h2>
-      {run.summary && <p className="reason">{run.summary}</p>}
-      <Facts run={run} />
-      {run.todos.length === 0 && !run.finished_at && (
-        <p>It is planning its to-do list.</p>
+    <ol className="run-claims" aria-label="Claims in this dispatch">
+      {claims.map((claim) => (
+        <li key={claim.claim_id}>
+          <span>
+            <a className="mono" href={`#/claims/${claim.claim_id}`}>
+              {claim.claim_id}
+            </a>{" "}
+            {claim.summary}
+          </span>
+          <StatusMark status={claim.status} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The latest dispatch: its claims, and where each one stands. */
+export function RunPanel() {
+  const { data } = useApi(getLatestDispatch, { live: true });
+  if (!data) return null;
+  const { dispatch } = data;
+  return (
+    <section className="panel run" aria-label="The latest dispatch">
+      {dispatch ? (
+        <>
+          <h2>{TITLES[dispatch.status]}</h2>
+          <Facts dispatch={dispatch} />
+          <Claims claims={dispatch.claims} />
+        </>
+      ) : (
+        <>
+          <h2>There hasn&apos;t been a dispatch yet</h2>
+          <p>Its claims appear here when one starts.</p>
+        </>
       )}
-      <ol className="todos" aria-label="To-do list">
-        {run.todos.map((todo, place) => (
-          <li key={place}>
-            <span>{todo.content}</span>
-            <StatusMark status={todo.status} />
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

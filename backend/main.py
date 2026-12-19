@@ -11,10 +11,12 @@ from backend.models import (
     Claim,
     ClaimSummary,
     Customer,
+    Dispatch,
     DocumentName,
     Handler,
     Instructions,
     NewDecision,
+    NewDispatch,
     NewFailure,
     NewPayment,
     NewPayout,
@@ -22,12 +24,10 @@ from backend.models import (
     NewSignOff,
     NewStart,
     NewSteps,
-    NewSummary,
-    NewTodos,
     NewWork,
     Payout,
     Policy,
-    Run,
+    RunClaim,
     Section,
     Step,
 )
@@ -166,37 +166,34 @@ def get_section(document: DocumentName, number: int) -> Section:
 
 @app.get("/api/instructions", operation_id="get_instructions")
 def get_instructions() -> Instructions:
-    """Get the agent's instructions for running the queue and for working a claim."""
-    folder = ROOT / "backend" / "instructions"
-    return Instructions(
-        queue=(folder / "queue.md").read_text("utf-8"),
-        claim=(folder / "claim.md").read_text("utf-8") + documents.contents(),
-    )
+    """Get the agent's instructions for working a claim."""
+    text = (ROOT / "backend" / "instructions" / "claim.md").read_text("utf-8")
+    return Instructions(claim=text + documents.contents())
 
 
-@app.post("/api/runs", operation_id="start_run", status_code=201)
-def start_run(run: NewRun) -> Run:
-    """Start a run of the agent over the queue."""
+@app.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
+def get_latest_dispatch() -> Dispatch | None:
+    """Get the dispatch that started last, or nothing if there hasn't been one."""
     with connect() as db:
-        return runs.start(db, run.max_claims)
+        return runs.latest_dispatch(db)
 
 
-@app.get("/api/runs/latest", operation_id="get_latest_run")
-def get_latest_run() -> Run | None:
-    """Get the run that started last, or nothing if there hasn't been one."""
+@app.post("/api/runs/dispatches", operation_id="record_dispatch", status_code=201)
+def record_dispatch(dispatch: NewDispatch) -> NewRun:
+    """Start the record of a dispatch, with the claims it will work."""
+    with transaction() as db:
+        return NewRun(run_id=runs.record_dispatch(db, dispatch))
+
+
+@app.get("/api/runs/{run_id}/claims", operation_id="list_run_claims")
+def list_run_claims(run_id: int) -> list[RunClaim]:
+    """List the claims in a run, in the order to work them."""
     with connect() as db:
-        return runs.latest(db)
-
-
-@app.put("/api/runs/{run_id}/todos", operation_id="write_todos")
-def write_todos(run_id: int, todos: NewTodos) -> Run:
-    """Replace a run's to-do list."""
-    with connect() as db:
-        return runs.write_todos(db, run_id, todos.todos)
+        return runs.list_claims(db, run_id)
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: int, summary: NewSummary) -> Run:
-    """Finish a run with its summary for the handlers."""
+def finish_run(run_id: int) -> None:
+    """Record that a run has worked all its claims."""
     with connect() as db:
-        return runs.finish(db, run_id, summary.summary)
+        runs.finish(db, run_id)

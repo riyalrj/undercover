@@ -78,17 +78,25 @@ work = Table(
     Column("input_tokens", Integer, nullable=False),
     Column("output_tokens", Integer, nullable=False),
     Column("cost", Float, nullable=False),
-    Column("created_at", String, nullable=False),
+    Column("started_at", String, nullable=False),
 )
 runs = Table(
     "runs",
     tables,
     Column("run_id", Integer, primary_key=True),
-    Column("max_claims", Integer, nullable=False),
-    Column("todos", JSON, nullable=False, server_default="[]"),
-    Column("summary", String),
+    Column("status", String, nullable=False, server_default="running"),
+    Column("agents", Integer, nullable=False),
+    Column("model", String, nullable=False),
+    Column("reasoning_effort", String, nullable=False),
     Column("started_at", String, nullable=False),
     Column("finished_at", String),
+)
+run_claims = Table(
+    "run_claims",
+    tables,
+    Column("run_id", Integer, primary_key=True),
+    Column("claim_id", String, primary_key=True),
+    Column("place", Integer, nullable=False),
 )
 records = Table(
     "records",
@@ -140,6 +148,8 @@ def engine_for(url: URL) -> Engine:
         url,
         pool_size=MAX_CONNECTIONS,
         max_overflow=0,
+        # With many claims at once, a request waits its turn.
+        pool_timeout=60,
         # Preparing a statement costs a trip, and a reseed would make it out of date.
         connect_args={
             "options": f"-c search_path={SCHEMA}",

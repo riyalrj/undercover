@@ -3,9 +3,10 @@ import type {
   Claim,
   ClaimSummary,
   Customer,
+  Dispatch,
   Handler,
   Policy,
-  Run,
+  RunClaim,
 } from "./types";
 
 /** Answer requests from a map of paths to replies. A number is an error status. */
@@ -36,18 +37,47 @@ export const WAITING: ClaimSummary = {
   payout: null,
 };
 
-export const RUN: Run = {
-  run_id: 1,
-  max_claims: 5,
-  todos: [
-    { content: "CLM-1001: flight home canceled", status: "done" },
-    { content: "CLM-1002: bag two days late", status: "left_for_handler" },
-    { content: "CLM-1003: strike in Rome", status: "in_progress" },
-    { content: "CLM-1004: bag left on a train", status: "to_do" },
-  ],
-  summary: null,
-  started_at: "2026-12-18T10:00:00+00:00",
+export const WORKED: RunClaim = {
+  claim_id: "CLM-1001",
+  summary: "Flight home canceled",
+  status: "decided",
+  decision: "approve",
+  payout: 420,
+  started_at: "2026-12-19T10:00:01+00:00",
+  seconds: 24.6,
+  cost: 0.0031,
+};
+
+const UNTOUCHED: RunClaim = {
+  ...WORKED,
+  status: "waiting",
+  decision: null,
+  payout: null,
+  started_at: null,
+  seconds: 0,
+  cost: 0,
+};
+
+export const DISPATCH: Dispatch = {
+  run_id: 3,
+  status: "running",
+  agents: 3,
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  started_at: "2026-12-19T10:00:00+00:00",
   finished_at: null,
+  seconds: null,
+  cost: 0.0031,
+  claims: [
+    WORKED,
+    {
+      ...UNTOUCHED,
+      claim_id: "CLM-1002",
+      summary: "Bag two days late",
+      status: "in_progress",
+    },
+    { ...UNTOUCHED, claim_id: "CLM-1003", summary: "Strike in Rome" },
+  ],
 };
 
 export const CLAIM: Claim = {

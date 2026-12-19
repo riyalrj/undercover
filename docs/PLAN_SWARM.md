@@ -158,17 +158,17 @@ The claims end up queueing for the backend's 4 connections. Sending the steps to
 
 With stub models, as tests:
 
-- [ ] With N=3, never more than 3 claims are worked at once, and three are. With N=1, they are worked in order: in progress first, then oldest submitted first
-- [ ] A claim that hits a rate limit, then a timeout, carries on with the same thread. It has one decision, no failures, and its earlier steps appear once
-- [ ] A claim that is still hitting a limit after its waits stays in progress. The other claims are all worked and the dispatch finishes. The next dispatch decides that claim on the same thread
-- [ ] A claim that fails once is tried again in the same dispatch and decided. One that fails twice is left for a handler, and the others are worked
-- [ ] A claim stopped partway by a crash is carried on by the next dispatch with one decision and no failure
-- [ ] A claim over the limit waits for its sign-off without holding up the dispatch
-- [ ] Two claims worked at once never mix their steps, their cost or their Langfuse sessions, and each trace carries its run's tag
-- [ ] A claim that is already being picked up after a sign-off is skipped
-- [ ] `uv run -m agent CLM-1001` works one claim, with the same waits, and records its work with no run. Without a claim id, the command says what it needs
-- [ ] `git grep -nE "write_todos|queue\.md|max.claims" -- backend agent dashboard e2e` finds nothing
-- [ ] `npm run check` passes
+- [x] With N=3, never more than 3 claims are worked at once, and three are. With N=1, they are worked in order: in progress first, then oldest submitted first
+- [x] A claim that hits a rate limit, then a timeout, carries on with the same thread. It has one decision, no failures, and its earlier steps appear once
+- [x] A claim that is still hitting a limit after its waits stays in progress. The other claims are all worked and the dispatch finishes. The next dispatch decides that claim on the same thread
+- [x] A claim that fails once is tried again in the same dispatch and decided. One that fails twice is left for a handler, and the others are worked
+- [x] A claim stopped partway by a crash is carried on by the next dispatch with one decision and no failure
+- [x] A claim over the limit waits for its sign-off without holding up the dispatch
+- [x] Two claims worked at once never mix their steps, their cost or their Langfuse sessions, and each trace carries its run's tag
+- [x] A claim that is already being picked up after a sign-off is skipped
+- [x] `uv run -m agent CLM-1001` works one claim, with the same waits, and records its work with no run. Without a claim id, the command says what it needs
+- [x] `git grep -nE "write_todos|queue\.md|max.claims" -- backend agent dashboard e2e` finds nothing
+- [x] `npm run check` passes
 
 ## Phase 3: Starting a dispatch from the dashboard
 

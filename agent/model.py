@@ -1,36 +1,38 @@
-"""The model both agents use, and what happens when a call to it fails."""
+"""The model the claim agent uses, and how long to wait when a call to it fails."""
 
 import os
 from functools import cache
 
-from langchain.agents.middleware import ModelRetryMiddleware
+from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
-# A failed model call is tried again after 4, 8, 16 and 32 seconds, which outlasts
-# a limit on requests per minute.
+# A failed model call is tried again after 4, 8, 16 and 32 seconds.
 RETRIES = 4
 RETRY_DELAY = 4.0
+# The model has too much to do just now. The dispatcher waits longer for these.
+BUSY = (ModelRateLimitError, ModelTimeoutError)
+
+
+def choice() -> dict[str, str]:
+    """Return the model in MODEL_NAME, or GPT-6 Luna, and its reasoning effort."""
+    if name := os.getenv("MODEL_NAME"):
+        return {"model": name, "reasoning_effort": "none"}
+    return {"model": DEFAULT_MODEL, "reasoning_effort": "low"}
 
 
 @cache
 def chat_model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
-    name = os.getenv("MODEL_NAME")
+    """Return the model. No reasoning effort is sent when it is none."""
+    chosen = choice()
+    effort = chosen["reasoning_effort"]
     return ChatOpenAI(
-        model=name or DEFAULT_MODEL,
+        model=chosen["model"],
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if name else "low",
+        reasoning_effort=None if effort == "none" else effort,
         timeout=120,
         max_retries=0,
-    )
-
-
-def retries() -> ModelRetryMiddleware:
-    """Try the queue agent's failed model calls again, and raise the last error."""
-    return ModelRetryMiddleware(
-        max_retries=RETRIES, initial_delay=RETRY_DELAY, on_failure="error"
     )

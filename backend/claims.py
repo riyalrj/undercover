@@ -5,7 +5,7 @@ write it protects can't be separated by another request. The agent can repeat a
 step after a restart, so a decision or a payment sent again counts as done.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, NoReturn
 
 from fastapi import HTTPException
@@ -58,7 +58,9 @@ def add_steps(db: Connection, claim_id: str, new: list[NewStep]) -> None:
 
 def record_work(db: Connection, claim_id: str, new: NewWork) -> None:
     """Record the time and the cost of a stretch of the agent's work."""
-    stretch = {"claim_id": claim_id, "created_at": now(), **new.model_dump()}
+    started = datetime.now(UTC) - timedelta(seconds=new.seconds)
+    stretch = {"claim_id": claim_id, **new.model_dump()}
+    stretch["started_at"] = started.isoformat(timespec="milliseconds")
     db.execute(insert(work).values(stretch))
 
 

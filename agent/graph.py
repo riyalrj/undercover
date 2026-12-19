@@ -7,9 +7,11 @@ import json
 import os
 import re
 from collections.abc import Iterator
-from contextlib import contextmanager
 from functools import cache
+from threading import Lock
+from time import monotonic
 from typing import Annotated, Any, TypedDict
+from weakref import WeakKeyDictionary
 
 import httpx
 from langchain_core.exceptions import ModelError
@@ -38,6 +40,10 @@ from agent.meter import Meter
 from agent.tools import TITLES, claim_tools
 
 MAX_MODEL_CALLS = 30
+# Supabase's free plan allows 15 at once, across every process.
+MAX_CONNECTIONS = 4
+# A connection left idle for this long may have been closed at the other end.
+IDLE_SECONDS = 30
 
 
 class OutOfCalls(Exception):
@@ -77,9 +83,9 @@ def explain(error: api.Refused | ToolInvocationError) -> str:
 def worth_trying_again(error: Exception) -> bool:
     """Say whether a step failed on a model call that might work next time.
 
-    LangGraph's own rule leaves out timeouts.
+    A busy model is left to the dispatcher, which waits and then carries the claim on.
     """
-    if isinstance(error, OutOfCalls | api.Refused | httpx.HTTPError):
+    if isinstance(error, (OutOfCalls, api.Refused, httpx.HTTPError, *model.BUSY)):
         return False
     return not isinstance(error, ModelError) or error.is_retryable
 
@@ -167,9 +173,18 @@ def claim_graph(
     return builder.compile(checkpointer=checkpointer)
 
 
+last_used: WeakKeyDictionary[Connection[Any], float] = WeakKeyDictionary()
+
+
+def note_the_time(connection: Connection[Any]) -> None:
+    """Note when a connection was last used."""
+    last_used[connection] = monotonic()
+
+
 def check(connection: Connection[Any]) -> None:
-    """Check that a connection still works, in one trip to the database."""
-    connection.execute("SELECT 1")
+    """Check a connection that has been idle. Each check is a trip to the database."""
+    if monotonic() - last_used.get(connection, monotonic()) > IDLE_SECONDS:
+        connection.execute("SELECT 1")
 
 
 @cache
@@ -179,8 +194,11 @@ def pool() -> ConnectionPool[Connection[Any]]:
         os.environ["DATABASE_URL"],
         connection_class=Connection[Any],
         min_size=1,
-        max_size=2,
+        max_size=MAX_CONNECTIONS,
+        # With many claims at once, a step waits its turn to be saved.
+        timeout=60,
         check=check,
+        reset=note_the_time,
         kwargs={
             "autocommit": True,
             # LangGraph suggests 0, which costs a trip the first time for each query.
@@ -195,8 +213,14 @@ def pool() -> ConnectionPool[Connection[Any]]:
     return connections
 
 
-@contextmanager
-def progress() -> Iterator[BaseCheckpointSaver]:
-    """Open the claims' saved progress, on one connection until the work is done."""
-    with pool().connection() as connection:
-        yield PostgresSaver(connection)
+opening = Lock()
+
+
+def progress() -> BaseCheckpointSaver:
+    """Open the saved progress for one claim.
+
+    A saver does one thing at a time, so claims that shared one would take turns.
+    """
+    # Claims that start together would each open a pool, as cache doesn't wait.
+    with opening:
+        return PostgresSaver(pool())

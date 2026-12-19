@@ -1,36 +1,27 @@
 import { expect, test } from "@playwright/test";
+import { agent } from "./agent";
 
-test("the queue page follows a run", async ({ page, request }) => {
+test("the queue page follows a dispatch", async ({ page, request }) => {
   await page.goto("/");
-  const panel = page.getByRole("region", { name: "The agent's run" });
-  await expect(panel).toContainText("The agent hasn't run yet");
+  const panel = page.getByRole("region", { name: "The latest dispatch" });
+  await expect(panel).toContainText("There hasn't been a dispatch yet");
 
-  const started = await request.post("/api/runs", { data: { max_claims: 2 } });
+  const settings = { agents: 2, model: "stand-in", reasoning_effort: "none" };
+  const started = await request.post("/api/runs/dispatches", {
+    data: settings,
+  });
   const { run_id } = (await started.json()) as { run_id: number };
-  const url = `/api/runs/${String(run_id)}`;
-  const write = (first: string, second: string) =>
-    request.put(`${url}/todos`, {
-      data: {
-        todos: [
-          { content: "CLM-1011: late ferry", status: first },
-          { content: "CLM-1012: lost hat", status: second },
-        ],
-      },
-    });
   await expect(panel).toContainText("The agent is working the queue");
-  await expect(panel).toContainText("Up to 2");
 
-  const items = panel.getByRole("listitem");
-  await write("in_progress", "to_do");
-  await expect(items).toHaveText([/In progress$/, /To do$/]);
-  await write("done", "in_progress");
-  await expect(items).toHaveText([/Done$/, /In progress$/]);
-  await write("done", "left_for_handler");
-  await expect(items).toHaveText([/Done$/, /Left for a handler$/]);
-  await expect(panel).toContainText("1 of 2");
+  const claim = panel.getByRole("listitem").filter({ hasText: "CLM-1011" });
+  await expect(claim).toContainText("Waiting");
+  const work = agent(request, "CLM-1011");
+  await work.start();
+  await expect(claim).toContainText("In progress");
+  await work.approve(100);
+  await work.pay(100);
+  await expect(claim).toContainText("Decided");
 
-  const summary = "I worked two claims. One needs a handler.";
-  await request.post(`${url}/finish`, { data: { summary } });
-  await expect(panel).toContainText("The agent's latest run");
-  await expect(panel).toContainText(summary);
+  await request.post(`/api/runs/${String(run_id)}/finish`);
+  await expect(panel.getByRole("heading")).toHaveText("The latest dispatch");
 });

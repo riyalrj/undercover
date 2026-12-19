@@ -6,19 +6,20 @@ import runpy
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 
-from agent import api, main, model
-from agent.queue import run_queue
+from agent import api, dispatcher, main, model
 
 
 class Traces(BaseCallbackHandler):
-    """Stands in for Langfuse, and notes the session of each trace that starts."""
+    """Stands in for Langfuse, and notes each trace's session and its tags."""
 
     def __init__(self):
-        self.sessions = []
+        self.sessions = {}
 
     def on_chain_start(self, *_, **run):
         if run["parent_run_id"] is None:
-            self.sessions.append(run["metadata"]["langfuse_session_id"])
+            noted = run["metadata"]
+            tags = noted.get("langfuse_tags", [])
+            self.sessions[noted["langfuse_session_id"]] = tags
 
 
 @pytest.fixture
@@ -32,29 +33,27 @@ def traces(monkeypatch):
 def test_a_claim_is_one_session(traces, work, script, decision):
     work(script(("read_claim", {}), decision("approve", 420)))
     thread_id = api.get("/api/claims/CLM-1001")["thread_id"]
-    assert traces.sessions == [f"CLM-1001 {thread_id}"]
+    assert traces.sessions == {f"CLM-1001 {thread_id}": []}
 
 
-def test_each_claim_in_a_run_has_its_own_session(traces, models, script, decision):
-    queue = script(
-        ("work_claim", {"claim_id": "CLM-1001"}),
-        ("work_claim", {"claim_id": "CLM-1002"}),
-        "Worked two claims.",
-    )
-    models(queue, *[script(decision("decline", 0)) for _ in range(2)])
-    run_queue(2)
-    assert [session.split()[0] for session in traces.sessions] == [
-        "CLM-1001",
-        "CLM-1002",
+def test_each_claim_in_a_dispatch_has_its_own_session(traces, team, only):
+    only("CLM-1001", "CLM-1002", "CLM-1003")
+    team()
+    dispatcher.dispatch(3)
+    tag = f"run-{api.get('/api/dispatches/latest')['run_id']}"
+    threads = [
+        f"{claim_id} {api.get(f'/api/claims/{claim_id}')['thread_id']}"
+        for claim_id in ("CLM-1001", "CLM-1002", "CLM-1003")
     ]
+    assert traces.sessions == dict.fromkeys(threads, [tag])
 
 
 def test_no_tracing_without_keys():
-    assert main.tracing("CLM-1001", "thread-1") == {}
+    assert main.tracing("CLM-1001", "thread-1", None) == {}
 
 
 @pytest.mark.filterwarnings("ignore:.*found in sys.modules")
-@pytest.mark.parametrize("module", ["main", "graph", "queue", "__main__"])
+@pytest.mark.parametrize("module", ["main", "graph", "dispatcher", "__main__"])
 def test_importing_the_agent_leaves_the_environment_alone(monkeypatch, module):
     def load_dotenv(**_):
         monkeypatch.setenv("DATABASE_URL", "from .env")
@@ -71,7 +70,9 @@ def test_model_name(monkeypatch):
     default = model.chat_model.__wrapped__()
     assert default.model_name == "openai/gpt-6-luna"
     assert default.reasoning_effort == "low"
+    assert model.choice() == {"model": "openai/gpt-6-luna", "reasoning_effort": "low"}
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     chosen = model.chat_model.__wrapped__()
     assert chosen.model_name == "openrouter/free"
     assert chosen.reasoning_effort is None
+    assert model.choice() == {"model": "openrouter/free", "reasoning_effort": "none"}
