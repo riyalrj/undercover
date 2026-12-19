@@ -29,6 +29,7 @@ function Facts({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
         value={`${String(evaluation.claims_worked)} of ${String(evaluation.claims_in_total)}`}
       />
       <Fact name="Claim agents at once" value={evaluation.agents} />
+      <Fact name="Version" value={evaluation.version} />
       <Fact name="Model" value={evaluation.model} />
       <Fact name="Reasoning effort" value={evaluation.reasoning_effort} />
       <Fact name="Started" value={moment(evaluation.started_at)} />

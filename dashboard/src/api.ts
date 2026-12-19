@@ -4,13 +4,16 @@ import type {
   Claim,
   ClaimSet,
   ClaimSummary,
+  Configuration,
+  ConfigurationSummary,
   Customer,
   Dispatch,
   Evaluation,
   EvaluationSummary,
   Handler,
-  Instructions,
+  NewSettings,
   Policy,
+  Settings,
   Step,
 } from "./types";
 
@@ -35,9 +38,9 @@ async function asHandler(path: string, init: RequestInit = {}) {
   return request(path, { ...init, headers });
 }
 
-const post = (path: string, body: object = {}) =>
+const send = (method: string, path: string, body: object = {}) =>
   asHandler(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -60,18 +63,23 @@ export const listEvaluations = () =>
   request("/evaluations") as Promise<EvaluationSummary[]>;
 export const getEvaluation = (runId: string) =>
   request(`/evaluations/${runId}`) as Promise<Evaluation>;
-export const getInstructions = () =>
-  request("/instructions") as Promise<Instructions>;
+export const listConfigurations = () =>
+  request("/configurations") as Promise<ConfigurationSummary[]>;
+export const getConfiguration = (version: string) =>
+  request(`/configurations/${version}`) as Promise<Configuration>;
+export const getSettings = () => request("/settings") as Promise<Settings>;
 
 export const signOff = (claimId: string) =>
-  post(`/claims/${claimId}/sign-off`) as Promise<Claim>;
+  send("POST", `/claims/${claimId}/sign-off`) as Promise<Claim>;
 export const startDispatch = (agents: number) =>
-  post("/dispatches", { agents });
+  send("POST", "/dispatches", { agents });
 export const startEvaluation = (
   agents: number,
   claimSet: ClaimSet,
   tiny: boolean,
-) => post("/evaluations", { agents, claim_set: claimSet, tiny });
+) => send("POST", "/evaluations", { agents, claim_set: claimSet, tiny });
+export const changeSettings = (settings: NewSettings) =>
+  send("PUT", "/settings", settings);
 
 interface Loaded<T> {
   data: T | null;

@@ -3,17 +3,17 @@
 import pytest
 from langchain_core.exceptions import ModelAuthenticationError, ModelRateLimitError
 
-from agent import api
+from agent.tests import dashboard
 
 BAD_REPLY = ValueError("not JSON")
 
 
 def claim(claim_id="CLM-1001"):
-    return api.get(f"/api/claims/{claim_id}")
+    return dashboard.get(f"/api/claims/{claim_id}")
 
 
 def steps(claim_id="CLM-1001"):
-    return [step["title"] for step in api.get(f"/api/claims/{claim_id}/steps")]
+    return [step["title"] for step in dashboard.get(f"/api/claims/{claim_id}/steps")]
 
 
 def test_a_bad_reply_is_tried_again(work, script, decision):

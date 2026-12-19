@@ -1,3 +1,4 @@
+/* Each browser's look, light, dark or the computer's, picks one of two colors. */
 :root {
   color-scheme: light dark;
   --sea-green: #06d6a0;
@@ -7,29 +8,29 @@
   --raspberry: #ef476f;
   --midnight: #073b4c;
 
-  --page: #f0f4f5;
-  --panel: #ffffff;
-  --ink: var(--midnight);
-  --muted: #456975;
-  --link: #0b6787;
-  --tint: #e6edef;
-  --problem: #b01f45;
+  --page: light-dark(#f0f4f5, #04232e);
+  --panel: light-dark(#ffffff, #000000);
+  --ink: light-dark(var(--midnight), #cdd8db);
+  --muted: light-dark(#456975, #8fa5ac);
+  --link: light-dark(#0b6787, #5cc4e6);
+  --tint: light-dark(#e6edef, #0c2f3b);
+  --problem: light-dark(#b01f45, #ff8ba6);
+  --added: light-dark(#d9f7ed, #04362b);
+  --added-word: light-dark(#9ceacf, #0a6b55);
+  --removed: light-dark(#fde6ec, #40121f);
+  --removed-word: light-dark(#f9b9c9, #87243f);
 
   --sans: "Instrument Sans", system-ui, sans-serif;
   --serif: "Instrument Serif", Georgia, serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #04232e;
-    --panel: #000000;
-    --ink: #cdd8db;
-    --muted: #8fa5ac;
-    --link: #5cc4e6;
-    --tint: #0c2f3b;
-    --problem: #ff8ba6;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -93,7 +94,7 @@ main {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-left: auto;
+  margin: 0 -1rem 0 auto;
 }
 
 .wordmark {
@@ -168,11 +169,36 @@ main {
   color: var(--muted);
 }
 
+h2 + .lead {
+  margin-top: 0.35rem;
+}
+
 .panel {
   min-width: 0;
   padding: 1.5rem;
   border-radius: 14px;
   background: var(--panel);
+}
+
+.loading {
+  color: var(--muted);
+  animation: appear 0.2s 0.4s backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* For screen readers only */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .problem {
@@ -228,8 +254,21 @@ main {
   background: var(--sea-green);
 }
 
-.needs_handler {
+.needs_handler,
+.rolled_back {
   background: var(--raspberry);
+}
+
+.current {
+  background: var(--sea-green);
+}
+
+.in_test {
+  background: var(--cerulean);
+}
+
+.replaced {
+  background: var(--muted);
 }
 
 @keyframes working {
@@ -378,6 +417,12 @@ td {
   padding: 0.6rem 0.75rem;
   text-align: left;
   vertical-align: baseline;
+}
+
+/* The words in a panel's table line up with its heading. */
+.wide {
+  width: calc(100% + 1.5rem);
+  margin: 0.75rem -0.75rem 0;
 }
 
 thead th {
@@ -564,6 +609,191 @@ tbody th {
   }
 }
 
+/* What changed between two texts */
+
+.diff {
+  display: grid;
+  gap: 2px;
+  max-width: 90ch;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff li {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.75rem 0.35rem 2rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  text-indent: -1.25rem;
+  white-space: pre-wrap;
+}
+
+.diff li::before {
+  display: inline-block;
+  width: 1.25rem;
+  font: 1rem var(--mono);
+  text-indent: 0;
+  content: "";
+}
+
+.diff .added {
+  background: var(--added);
+}
+
+.diff .added::before {
+  content: "+";
+}
+
+.diff .removed {
+  background: var(--removed);
+}
+
+.diff .removed::before {
+  content: "\2212";
+}
+
+.diff mark {
+  border-radius: 3px;
+  background: var(--added-word);
+  color: inherit;
+}
+
+.diff .removed mark {
+  background: var(--removed-word);
+}
+
+.diff .gap {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Settings */
+
+.settings,
+.settings fieldset {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  max-width: 48rem;
+  margin-top: 1.25rem;
+}
+
+.setting label {
+  flex: 1 1 20rem;
+  font-weight: 500;
+}
+
+.setting .note {
+  font-weight: 400;
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.number input {
+  width: 7rem;
+  font-family: var(--mono);
+  text-align: right;
+  appearance: textfield;
+}
+
+.number .unit {
+  width: 6rem;
+}
+
+.margins {
+  max-width: 48rem;
+}
+
+.save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  color: var(--muted);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin-top: 0.75rem;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+}
+
+.choices input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--cerulean);
+}
+
+.changes {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.changes > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.changes dd {
+  margin: 0;
+}
+
+/* Dialogs */
+
+dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  padding: 1.75rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(4 35 46 / 0.55);
+}
+
+dialog form {
+  display: grid;
+  gap: 1rem;
+}
+
+dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
 /* The agent's instructions */
 
 .prose {
@@ -704,6 +934,12 @@ button:disabled {
 input {
   background: var(--tint);
   color: var(--ink);
+}
+
+input:disabled {
+  background: none;
+  color: var(--ink);
+  opacity: 1;
 }
 
 .columns {

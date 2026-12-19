@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from agent import api, dispatcher
+from agent.tests import dashboard
 
 STOP = KeyboardInterrupt()
 
@@ -43,11 +44,11 @@ def fail_once(monkeypatch):
 
 
 def claim(claim_id="CLM-1001"):
-    return api.get(f"/api/claims/{claim_id}")
+    return dashboard.get(f"/api/claims/{claim_id}")
 
 
 def steps(claim_id="CLM-1001"):
-    return api.get(f"/api/claims/{claim_id}/steps")
+    return dashboard.get(f"/api/claims/{claim_id}/steps")
 
 
 def titles():
@@ -55,7 +56,7 @@ def titles():
 
 
 def sign_off(claim_id):
-    api.post(f"/api/claims/{claim_id}/sign-off", {})
+    dashboard.post(f"/api/claims/{claim_id}/sign-off", {})
 
 
 def test_a_claim_carries_on_from_its_last_step(stopped, team, script, decision):
@@ -86,7 +87,7 @@ def test_a_claim_carries_on_from_its_last_step(stopped, team, script, decision):
 
 
 def test_a_claim_stopped_before_its_first_step_starts_there(work, script, decision):
-    api.post("/api/claims/CLM-1001/start", {"thread_id": "a run that died"})
+    dashboard.post("/api/claims/CLM-1001/start", {"thread_id": "a run that died"})
     llm = script(decision("decline", 0))
     assert work(llm) == "CLM-1001: declined"
     assert [m.type for m in llm.seen[0]] == ["system", "human"]
@@ -134,7 +135,7 @@ def test_a_claim_stopped_just_after_its_payment_is_left_alone(
     team()
     dispatcher.dispatch(1)
     assert claim() == paid
-    assert api.get("/api/dispatches/latest")["claims"] == []
+    assert dashboard.get("/api/dispatches/latest")["claims"] == []
 
 
 def test_a_claim_signed_off_while_the_agent_was_away(work, team, script, decision):
@@ -145,7 +146,7 @@ def test_a_claim_signed_off_while_the_agent_was_away(work, team, script, decisio
     team()
     dispatcher.dispatch(3)
     assert claim("CLM-1008")["payment"]["amount"] == 2240
-    first, *_ = api.get("/api/dispatches/latest")["claims"]
+    first, *_ = dashboard.get("/api/dispatches/latest")["claims"]
     assert first["claim_id"] == "CLM-1008"
 
 

@@ -59,5 +59,3 @@ If the tool says that nothing is left to pay, decline the claim. The payout is 0
 ## How to explain a decision
 
 Write two or three sentences in plain business English that a customer could follow. Give the facts that settled it, and for an approval show how you worked out the payout. Name the section that decided the claim by its number and title, such as "3. Trip Delay", or "Claims manual, 9. Repeat claims" when the manual decided it. A decline always names a section of the wording.
-
-## Contents

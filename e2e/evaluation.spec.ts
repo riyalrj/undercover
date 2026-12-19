@@ -19,17 +19,11 @@ test("an evaluation from the start to its scores", async ({
     .toContain('/evaluations {"agents":5,"claim_set":"held_out","tiny":true}');
 
   const started = await request.post("/api/runs/evaluations", {
-    data: {
-      agents: 5,
-      claim_set: "held_out",
-      tiny: true,
-      model: "stand-in",
-      reasoning_effort: "none",
-    },
+    data: { agents: 5, claim_set: "held_out", tiny: true },
   });
   const { run_id } = (await started.json()) as { run_id: number };
   const run = `/api/runs/${String(run_id)}`;
-  const row = page.getByRole("row").filter({ hasText: "stand-in" });
+  const row = page.getByRole("row").filter({ hasText: "Version 1" });
   await expect(row).toContainText("0 of 5 claims");
 
   const listed = await request.get(`${run}/claims`);

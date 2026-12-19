@@ -31,8 +31,11 @@ def get_section(document: DocumentName, number: int) -> Section:
 
 
 def contents() -> str:
-    """List the sections of both documents, with the topics inside each one."""
-    lines: list[str] = []
+    """List the sections of both documents, with the topics inside each one.
+
+    This goes after the claim agent's instructions, whatever their version.
+    """
+    lines = ["", "## Contents"]
     for document, title in TITLES.items():
         lines += ["", f"### {title}", ""]
         for section in sections(document):

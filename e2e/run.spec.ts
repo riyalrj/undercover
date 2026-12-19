@@ -11,7 +11,7 @@ test("a dispatch from the start to its summary", async ({ page, request }) => {
   await expect(panel.getByRole("button")).toHaveText("Starting");
   await expect.poll(() => asked(request)).toContain('/dispatches {"agents":5}');
 
-  const settings = { agents: 5, model: "stand-in", reasoning_effort: "none" };
+  const settings = { agents: 5 };
   const started = await request.post("/api/runs/dispatches", {
     data: settings,
   });

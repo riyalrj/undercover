@@ -181,16 +181,16 @@ In the running app, once your setup is done:
 
 As tests:
 
-- [ ] After seeding, version 1 is today's instructions, model and effort, and is the current version
-- [ ] A dispatch and an evaluation record the version they used. A claim is worked with that version's instructions, model and effort, even if another becomes current meanwhile
-- [ ] What the claim agent fetches holds the version, instructions, model and effort, and nothing else
-- [ ] The claim agent's client refuses every path to the scores, the handlers' decisions, the rounds and the settings, and no module of the claim agent imports the improver's client
-- [ ] With a new approval limit of $500, the next $800 approval waits for a sign-off. An $800 approval made before the change is still paid, and a $2,240 one still waits after the limit goes up to $3,000
-- [ ] A change to the settings records the handler and the time. It is refused for Marcus, and a floor of 101% or 26 agents is refused for everyone
-- [ ] With `MODEL_NAME` set, the one model allowed is that one, at `default` and $0
-- [ ] Component tests cover both pages, the diff, the confirmation before a change is saved, the settings as Marcus sees them, and the theme
-- [ ] An end-to-end test changes a setting and switches the theme, and both are still there after a reload
-- [ ] `npm run check` passes
+- [x] After seeding, version 1 is today's instructions, model and effort, and is the current version
+- [x] A dispatch and an evaluation record the version they used. A claim is worked with that version's instructions, model and effort, even if another becomes current meanwhile
+- [x] What the claim agent fetches holds the version, instructions, model and effort, and nothing else
+- [x] The claim agent's client refuses every path to the scores, the handlers' decisions, the rounds and the settings, and no module of the claim agent imports the improver's client
+- [x] With a new approval limit of $500, the next $800 approval waits for a sign-off. An $800 approval made before the change is still paid, and a $2,240 one still waits after the limit goes up to $3,000
+- [x] A change to the settings records the handler and the time. It is refused for Marcus, and a floor of 101% or 26 agents is refused for everyone
+- [x] With `MODEL_NAME` set, the one model allowed is that one, at `default` and $0
+- [x] Component tests cover both pages, the diff, the confirmation before a change is saved, the settings as Marcus sees them, and the theme
+- [x] An end-to-end test changes a setting and switches the theme, and both are still there after a reload
+- [x] `npm run check` passes
 
 ## Phase 3: The judge
 

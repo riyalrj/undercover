@@ -21,6 +21,13 @@ from agent.meter import Meter
 locks: defaultdict[str, Lock] = defaultdict(Lock)
 
 
+class Setup(NamedTuple):
+    """What claims that are worked together share."""
+
+    configuration: dict[str, Any]
+    run_id: int | None = None
+
+
 class Report(NamedTuple):
     """How the work on a claim ended."""
 
@@ -45,17 +52,19 @@ def tracing(claim_id: str, thread_id: str, run_id: int | None) -> RunnableConfig
     }
 
 
-def run(claim: dict[str, Any], meter: Meter) -> None:
+def run(claim: dict[str, Any], setup: Setup, meter: Meter) -> None:
     """Take a claim as far as it can go: decided, waiting for a sign-off or paid."""
     claim_id, thread_id = claim["claim_id"], claim["thread_id"]
     config: RunnableConfig = {
-        **tracing(claim_id, thread_id, meter.run_id),
+        **tracing(claim_id, thread_id, setup.run_id),
         "configurable": {"thread_id": thread_id},
         "recursion_limit": 3 * MAX_MODEL_CALLS,
         # One tool at a time, so the first of two decisions is the one that counts.
         "max_concurrency": 1,
     }
-    graph = claim_graph(claim_id, model.chat_model(), progress(), meter)
+    version = setup.configuration
+    llm = model.chat_model(version["model"], version["reasoning_effort"])
+    graph = claim_graph(claim_id, version["instructions"], llm, progress(), meter)
     if claim["sign_off"]:
         signed_off_by = claim["sign_off"]["handler_name"]
         step = Command(resume={"handler": signed_off_by})
@@ -102,13 +111,13 @@ def clear(thread_id: str) -> None:
     progress().delete_thread(thread_id)
 
 
-def carry_on(claim: dict[str, Any], run_id: int | None) -> Report:
+def carry_on(claim: dict[str, Any], setup: Setup) -> Report:
     """Work a claim in progress, and settle it unless the model is too busy."""
     claim_id = claim["claim_id"]
     problem = "It finished without a decision."
-    meter = Meter(claim_id, run_id)
+    meter = Meter(claim_id, setup.run_id)
     try:
-        run(claim, meter)
+        run(claim, setup, meter)
     except model.BUSY:
         raise
     except Exception as error:
@@ -122,6 +131,11 @@ def carry_on(claim: dict[str, Any], run_id: int | None) -> Report:
     return report
 
 
+def current_setup() -> Setup:
+    """Return what a claim that isn't in a run is worked with."""
+    return Setup(api.get("/api/configuration"))
+
+
 def start(claim_id: str) -> dict[str, Any]:
     """Start a claim, unless it is already in progress, and return it."""
     url = f"/api/claims/{claim_id}"
@@ -131,7 +145,7 @@ def start(claim_id: str) -> dict[str, Any]:
     return api.post(f"{url}/start", {"thread_id": str(uuid4())})
 
 
-def work(claim_id: str, run_id: int | None) -> Report:
+def work(claim_id: str, setup: Setup) -> Report:
     """Work a claim from where it stands, and say how it ended.
 
     This is the one way to the claim agent. A rate limit or a timeout is let through,
@@ -140,7 +154,7 @@ def work(claim_id: str, run_id: int | None) -> Report:
     if not locks[claim_id].acquire(blocking=False):
         return Report(f"{claim_id}: skipped, as it is being paid after a sign-off")
     try:
-        return carry_on(start(claim_id), run_id)
+        return carry_on(start(claim_id), setup)
     except api.Refused as refusal:
         return Report(f"{claim_id}: {refusal}")
     finally:
@@ -152,5 +166,5 @@ def resume(claim_id: str) -> str | None:
     with locks[claim_id]:
         claim = api.get(f"/api/claims/{claim_id}")
         if claim["status"] == "in_progress" and claim["sign_off"]:
-            return carry_on(claim, None).line
+            return carry_on(claim, current_setup()).line
     return None

@@ -4,7 +4,8 @@ import pytest
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
-from agent import api, dispatcher, meter
+from agent import dispatcher, meter
+from agent.tests import dashboard
 from backend import database
 
 THREE_DAYS = 3 * 24 * 60 * 60
@@ -87,8 +88,8 @@ def test_the_wait_for_a_sign_off_is_left_out(work, slow, decision, clock, models
     work(slow(("read_claim", {}), decision("approve", 2240)), "CLM-1008")
     clock.time += THREE_DAYS
     models(slow())
-    api.post("/api/claims/CLM-1008/sign-off", {})
-    assert api.get("/api/claims/CLM-1008")["payment"]
+    dashboard.post("/api/claims/CLM-1008/sign-off", {})
+    assert dashboard.get("/api/claims/CLM-1008")["payment"]
     assert sum(seconds for seconds, *_ in recorded("CLM-1008")) == 10
 
 
@@ -119,7 +120,7 @@ def test_claims_worked_at_once_keep_their_own_costs(team, only, script, decision
         }
     )
     dispatcher.dispatch(3)
-    claims = api.get("/api/dispatches/latest")["claims"]
+    claims = dashboard.get("/api/dispatches/latest")["claims"]
     assert {claim["claim_id"]: claim["cost"] for claim in claims} == {
         claim_id: 2 * cost for claim_id, cost in costs.items()
     }

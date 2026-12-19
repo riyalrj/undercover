@@ -40,6 +40,7 @@ function Facts({ dispatch }: Readonly<{ dispatch: Dispatch }>) {
       <Fact name="Model cost" value={cost(dispatch.cost)} />
       {seconds !== null && <Fact name="Time" value={duration(seconds)} />}
       <Fact name="Claim agents at once" value={dispatch.agents} />
+      <Fact name="Version" value={dispatch.version} />
       <Fact name="Started" value={moment(dispatch.started_at)} />
     </dl>
   );

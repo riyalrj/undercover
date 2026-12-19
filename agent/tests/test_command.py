@@ -4,7 +4,7 @@ import pytest
 from langchain_core.exceptions import ModelRateLimitError
 
 from agent import __main__ as command
-from agent import api
+from agent.tests import dashboard
 
 
 @pytest.fixture
@@ -22,9 +22,9 @@ def run(monkeypatch, capsys):
 def test_one_claim(run, models, script, decision):
     models(script(decision("approve", 420)))
     assert run("CLM-1001") == ["CLM-1001: approved $420.00, paid"]
-    statuses = [claim["status"] for claim in api.get("/api/claims")]
+    statuses = [claim["status"] for claim in dashboard.get("/api/claims")]
     assert statuses == ["decided", *["waiting"] * 24]
-    assert api.get("/api/dispatches/latest") is None
+    assert dashboard.get("/api/dispatches/latest") is None
 
 
 def test_a_failed_claim_can_be_repeated_by_name(run, models, script, decision):
@@ -44,7 +44,7 @@ def test_a_busy_model_is_waited_for(run, models, script, decision):
     limited = ModelRateLimitError("429 Too Many Requests")
     models(script(("read_claim", {}), limited), script(decision("decline", 0)))
     assert run("CLM-1001") == ["CLM-1001: declined"]
-    assert len(api.get("/api/claims/CLM-1001/steps")) == 4
+    assert len(dashboard.get("/api/claims/CLM-1001/steps")) == 4
 
 
 def test_a_refusal_is_explained(run, models, script, decision):

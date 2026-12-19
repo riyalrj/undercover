@@ -54,6 +54,7 @@ def auth(monkeypatch):
 def no_supabase(monkeypatch):
     """Keep the tests on SQLite, even if the terminal has a DATABASE_URL."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("MODEL_NAME", raising=False)
 
 
 class AgentService:

@@ -7,15 +7,21 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import Connection, func, insert, select, update
 
-from backend.claims import now
-from backend.database import claims, run_claims, runs, work
-from backend.models import Dispatch, HeldPayout, NewDispatch, RunClaim, Summary
+from backend import configurations
+from backend.database import claims, now, run_claims, runs, work
+from backend.models import Dispatch, HeldPayout, RunClaim, StartDispatch, Summary
 
 
 def record(db: Connection, **settings: Any) -> int:
-    """Start the record of a run, and return its id."""
-    new = insert(runs).values(started_at=now(), **settings).returning(runs.c.run_id)
-    return db.execute(new).scalar_one()
+    """Start the record of a run on the current version, and return its id."""
+    version = configurations.current(db)
+    new = insert(runs).values(
+        started_at=now(),
+        version=version["version"],
+        **configurations.model_for(version),
+        **settings,
+    )
+    return db.execute(new.returning(runs.c.run_id)).scalar_one()
 
 
 def add_claims(db: Connection, run_id: int, claim_ids: Sequence[str]) -> None:
@@ -28,7 +34,7 @@ def add_claims(db: Connection, run_id: int, claim_ids: Sequence[str]) -> None:
         db.execute(insert(run_claims).values(places))
 
 
-def record_dispatch(db: Connection, new: NewDispatch) -> int:
+def record_dispatch(db: Connection, new: StartDispatch) -> int:
     """Start a dispatch over every claim left in progress and every waiting one."""
     started = claims.c.status == "in_progress"
     to_work = db.execute(

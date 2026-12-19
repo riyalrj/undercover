@@ -3,9 +3,8 @@ import runpy
 from itertools import product
 
 import pytest
-from sqlalchemy import update
 
-from backend.database import ROOT, settings, transaction
+from backend.database import ROOT
 from backend.models import NewPayout, Policy
 from backend.payout import work_out
 
@@ -61,8 +60,8 @@ def test_worked_example_3(client):
 
 def test_the_approval_limit_comes_from_the_settings(client):
     laptop = line("electronics", 1450)
-    with transaction() as db:
-        db.execute(update(settings).values(payout_approval_limit=1150))
+    settings = client.get("/api/settings").json()
+    client.put("/api/settings", json={**settings, "payout_approval_limit": 1150})
     assert not payout(client, "CLM-1009", "baggage", laptop).json()["needs_sign_off"]
 
 

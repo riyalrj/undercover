@@ -5,18 +5,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import api, dispatcher, service
+from agent.tests import dashboard
 
 
 def claim(claim_id="CLM-1008"):
-    return api.get(f"/api/claims/{claim_id}")
+    return dashboard.get(f"/api/claims/{claim_id}")
 
 
 def titles(claim_id="CLM-1008"):
-    return [step["title"] for step in api.get(f"/api/claims/{claim_id}/steps")]
+    return [step["title"] for step in dashboard.get(f"/api/claims/{claim_id}/steps")]
 
 
 def sign_off(claim_id="CLM-1008"):
-    return api.post(f"/api/claims/{claim_id}/sign-off", {})
+    return dashboard.post(f"/api/claims/{claim_id}/sign-off", {})
 
 
 @pytest.fixture
@@ -39,7 +40,7 @@ def test_a_sign_off_is_paid(held, running_service, models, script, capsys):
     assert paid["outcome"] == held["outcome"]
     assert llm.seen == []
     assert capsys.readouterr().out == "CLM-1008: approved $2,240.00, paid\n"
-    [*_, last] = api.get("/api/claims/CLM-1008/steps")
+    [*_, last] = dashboard.get("/api/claims/CLM-1008/steps")
     assert last["title"] == "Paid $2,240.00"
     assert last["detail"] == f"After the sign-off by {handler['handler_name']}."
 
@@ -70,11 +71,11 @@ def wait():
 
 
 def dispatch(agents=2):
-    return api.post("/api/dispatches", {"agents": agents})
+    return dashboard.post("/api/dispatches", {"agents": agents})
 
 
 def latest():
-    return api.get("/api/dispatches/latest")
+    return dashboard.get("/api/dispatches/latest")
 
 
 @pytest.mark.usefixtures("running_service")
@@ -140,8 +141,7 @@ def test_a_dispatch_that_breaks_shows_as_stopped(monkeypatch, caplog):
 
 
 def test_a_run_left_open_by_a_crash_is_closed_at_the_start(monkeypatch):
-    settings = {"agents": 3, "model": "m", "reasoning_effort": "none"}
-    api.post("/api/runs/dispatches", settings)
+    dashboard.post("/api/runs/dispatches", {"agents": 3})
     assert latest()["status"] == "running"
     request, tries = api.request, []
 

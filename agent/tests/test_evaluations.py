@@ -8,18 +8,19 @@ from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.runnables import RunnableConfig
 
 from agent import api, dispatcher, main, service
+from agent.tests import dashboard
 
 TINY = ["CLM-1104", "CLM-1106", "CLM-1110", "CLM-1112", "CLM-1114"]
 
 
 def queue():
     """Everything the queue page shows, apart from the evaluations."""
-    return api.get("/api/claims"), api.get("/api/dispatches/latest")
+    return dashboard.get("/api/claims"), dashboard.get("/api/dispatches/latest")
 
 
 def newest():
-    run_id = api.get("/api/evaluations")[0]["run_id"]
-    return api.get(f"/api/evaluations/{run_id}")
+    run_id = dashboard.get("/api/evaluations")[0]["run_id"]
+    return dashboard.get(f"/api/evaluations/{run_id}")
 
 
 def saved(thread_id):
@@ -68,15 +69,17 @@ def test_the_tiny_held_out_claims_are_worked(team):
     run_id = newest()["run_id"]
     assert sorted(members) == [f"{claim_id}-E{run_id}" for claim_id in TINY]
     assert newest()["agents"] == 5
-    assert {claim["claim_id"] for claim in api.get("/api/claims")}.isdisjoint(members)
+    assert {claim["claim_id"] for claim in dashboard.get("/api/claims")}.isdisjoint(
+        members
+    )
 
 
 def test_the_original_claims_are_untouched(team):
     team()
     dispatcher.evaluate(5, "evaluation", tiny=True)
     for claim in newest()["claims"]:
-        assert api.get(f"/api/claims/{claim['claim_id']}/steps") != []
-        assert api.get(f"/api/claims/{claim['copy_of']}/steps") == []
+        assert dashboard.get(f"/api/claims/{claim['claim_id']}/steps") != []
+        assert dashboard.get(f"/api/claims/{claim['copy_of']}/steps") == []
 
 
 def test_every_copy_is_finished_with_and_its_progress_cleared(
@@ -102,7 +105,7 @@ def test_every_copy_is_finished_with_and_its_progress_cleared(
     assert [len(threads[claim_id]) for claim_id in sorted(threads)] == [1, 2, 1]
     assert not any(saved(thread) for each in threads.values() for thread in each)
     with pytest.raises(api.Refused, match="can't be signed off"):
-        api.post("/api/claims/CLM-1008-E1/sign-off", {})
+        dashboard.post("/api/claims/CLM-1008-E1/sign-off", {})
 
 
 def test_what_the_agent_reads_never_says_that_it_is_a_copy(
@@ -113,7 +116,7 @@ def test_what_the_agent_reads_never_says_that_it_is_a_copy(
     real, copy = (script(reading, decision("decline", 0)) for _ in range(2))
     team({"CLM-1001": real, "CLM-1001-E1": copy})
     dispatcher.evaluate(1, "evaluation", tiny=False)
-    main.work("CLM-1001", None)
+    main.work("CLM-1001", main.current_setup())
 
     def read(llm):
         [_, conversation] = llm.seen
@@ -131,7 +134,7 @@ def test_a_copy_whose_model_stays_busy_counts_as_a_referral(
     only("CLM-1001", "CLM-1002")
     limited = [ModelRateLimitError("429")] * dispatcher.ATTEMPTS
     team({"CLM-1001-E1": script(("read_claim", {}), *limited)})
-    api.post(
+    dashboard.post(
         "/api/evaluations", {"agents": 2, "claim_set": "evaluation", "tiny": False}
     )
     wait()
@@ -158,10 +161,10 @@ def test_a_dispatch_and_an_evaluation_never_run_together(
         "evaluations": {"agents": 2, "claim_set": "evaluation", "tiny": False},
     }
     team(other=lambda: blocked.llm)
-    api.post(f"/api/{first}", settings[first])
+    dashboard.post(f"/api/{first}", settings[first])
     blocked.started.wait(10)
     with pytest.raises(api.Refused, match="a dispatch or an evaluation"):
-        api.post(f"/api/{second}", settings[second])
+        dashboard.post(f"/api/{second}", settings[second])
     blocked.carry_on.set()
     wait()
 

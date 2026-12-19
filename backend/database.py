@@ -6,6 +6,7 @@ It is on Supabase when DATABASE_URL is set, and otherwise in a SQLite file.
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from time import monotonic
@@ -57,6 +58,8 @@ claims = Table(
     Column("decision", String),
     Column("payout", Float),
     Column("decided_at", String),
+    # The approval limit at the time of the decision, which later changes leave alone.
+    Column("approval_limit", Float),
     Column("signed_off_by", String),
     Column("signed_off_at", String),
     Column("paid_amount", Float),
@@ -111,6 +114,8 @@ runs = Table(
     Column("claim_set", String),
     Column("tiny", Boolean),
     Column("agents", Integer, nullable=False),
+    # The version of the configuration, and the model that worked the claims.
+    Column("version", Integer, nullable=False),
     Column("model", String, nullable=False),
     Column("reasoning_effort", String, nullable=False),
     Column("started_at", String, nullable=False),
@@ -130,9 +135,35 @@ records = Table(
     Column("id", String, primary_key=True),
     Column("record", JSON, nullable=False),
 )
-settings = Table(
-    "settings", tables, Column("payout_approval_limit", Float, nullable=False)
+configurations = Table(
+    "configurations",
+    tables,
+    Column("version", Integer, primary_key=True),
+    Column("instructions", String, nullable=False),
+    Column("model", String, nullable=False),
+    Column("reasoning_effort", String, nullable=False),
+    # The version it was made from. The first one has none.
+    Column("based_on", Integer),
+    Column("reason", String, nullable=False),
+    Column("proposed_by", String, nullable=False),
+    Column("approved_by", String),
+    Column("created_at", String, nullable=False),
+    # Whether our rule kept it, once it has been tested.
+    Column("kept", Boolean),
 )
+settings = Table(
+    "settings",
+    tables,
+    Column("change_id", Integer, primary_key=True),
+    Column("settings", JSON, nullable=False),
+    Column("changed_by", String),
+    Column("changed_at", String, nullable=False),
+)
+
+
+def now() -> str:
+    """Return the time in UTC."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def address() -> URL:

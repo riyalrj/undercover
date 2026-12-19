@@ -7,7 +7,7 @@ import sys
 from dotenv import load_dotenv
 
 from agent import api, dispatcher
-from agent.main import start
+from agent.main import current_setup, start
 
 
 def main() -> None:
@@ -19,7 +19,7 @@ def main() -> None:
         start(claim_id)
     except api.Refused as refusal:
         sys.exit(str(refusal))
-    dispatcher.run({"run_id": None, "claims": [claim_id]}, agents=1)
+    dispatcher.run([claim_id], current_setup(), agents=1)
 
 
 if __name__ == "__main__":

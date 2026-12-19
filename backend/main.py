@@ -8,37 +8,41 @@ from fastapi import BackgroundTasks, FastAPI
 from backend import (
     agent_service,
     claims,
+    configurations,
     documents,
     evaluations,
     payout,
     records,
     runs,
+    settings,
 )
-from backend.database import ROOT, connect, is_empty, transaction
+from backend.database import connect, is_empty, transaction
 from backend.models import (
     Claim,
     ClaimSummary,
+    Configuration,
+    ConfigurationSummary,
     Customer,
     Dispatch,
     DocumentName,
     Evaluation,
     EvaluationSummary,
     Handler,
-    Instructions,
     NewDecision,
-    NewDispatch,
-    NewEvaluation,
     NewFailure,
     NewPayment,
     NewPayout,
     NewRun,
+    NewSettings,
     NewStart,
     NewSteps,
     NewWork,
     Payout,
     Policy,
     RunClaim,
+    RunConfiguration,
     Section,
+    Settings,
     StartDispatch,
     StartEvaluation,
     Step,
@@ -135,7 +139,8 @@ def work_out_payout(claim_id: str, covered: NewPayout) -> Payout:
     """Work out the payout on a claim from the lines that the policy covers."""
     with connect() as db:
         policy = records.get_policy(db, claim_id)
-        return payout.work_out(policy, covered, records.approval_limit(db))
+        limit = settings.get(db).payout_approval_limit
+        return payout.work_out(policy, covered, limit)
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="decide_claim")
@@ -176,11 +181,40 @@ def get_section(document: DocumentName, number: int) -> Section:
     return documents.get_section(document, number)
 
 
-@app.get("/api/instructions", operation_id="get_instructions")
-def get_instructions() -> Instructions:
-    """Get the agent's instructions for working a claim."""
-    text = (ROOT / "backend" / "instructions" / "claim.md").read_text("utf-8")
-    return Instructions(claim=text + documents.contents())
+@app.get("/api/configurations", operation_id="list_configurations")
+def list_configurations() -> list[ConfigurationSummary]:
+    """List the versions of the claim agent's configuration, newest first."""
+    with connect() as db:
+        return configurations.list_configurations(db)
+
+
+@app.get("/api/configurations/{version}", operation_id="get_configuration")
+def get_configuration(version: int) -> Configuration:
+    """Get a version, with what it changed from the one it was made from."""
+    with connect() as db:
+        return configurations.get_configuration(db, version)
+
+
+@app.get("/api/configuration", operation_id="get_current_configuration")
+def get_current_configuration() -> RunConfiguration:
+    """Get what the claim agent needs of the current version."""
+    with connect() as db:
+        return configurations.for_the_next_claim(db)
+
+
+@app.get("/api/settings", operation_id="get_settings")
+def get_settings() -> Settings:
+    """Get the platform's settings and the models the claim agent may use."""
+    with connect() as db:
+        return settings.get(db)
+
+
+@app.put("/api/settings", operation_id="change_settings")
+def change_settings(new: NewSettings, handler: Senior) -> Settings:
+    """Change the platform's settings, which takes effect from the next decision."""
+    with connect() as db:
+        settings.change(db, new, handler)
+        return settings.get(db)
 
 
 @app.post("/api/dispatches", operation_id="start_dispatch", status_code=202)
@@ -217,14 +251,14 @@ def get_evaluation(run_id: int) -> Evaluation:
 
 
 @app.post("/api/runs/dispatches", operation_id="record_dispatch", status_code=201)
-def record_dispatch(dispatch: NewDispatch) -> NewRun:
+def record_dispatch(dispatch: StartDispatch) -> NewRun:
     """Start the record of a dispatch, with the claims it will work."""
     with transaction() as db:
         return NewRun(run_id=runs.record_dispatch(db, dispatch))
 
 
 @app.post("/api/runs/evaluations", operation_id="record_evaluation", status_code=201)
-def record_evaluation(evaluation: NewEvaluation) -> NewRun:
+def record_evaluation(evaluation: StartEvaluation) -> NewRun:
     """Start the record of an evaluation, with its copies of the claims."""
     with transaction() as db:
         return NewRun(run_id=evaluations.record_evaluation(db, evaluation))
@@ -235,6 +269,13 @@ def list_run_claims(run_id: int) -> list[RunClaim]:
     """List the claims in a run, in the order to work them."""
     with connect() as db:
         return runs.list_claims(db, run_id)
+
+
+@app.get("/api/runs/{run_id}/configuration", operation_id="get_run_configuration")
+def get_run_configuration(run_id: int) -> RunConfiguration:
+    """Get what the claim agent needs of the version that a run uses."""
+    with connect() as db:
+        return configurations.for_run(db, run_id)
 
 
 @app.post("/api/runs/stop", operation_id="stop_runs")

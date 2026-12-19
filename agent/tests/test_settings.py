@@ -6,7 +6,8 @@ import runpy
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 
-from agent import api, dispatcher, main, model
+from agent import dispatcher, main, model
+from agent.tests import dashboard
 
 
 class Traces(BaseCallbackHandler):
@@ -32,7 +33,7 @@ def traces(monkeypatch):
 
 def test_a_claim_is_one_session(traces, work, script, decision):
     work(script(("read_claim", {}), decision("approve", 420)))
-    thread_id = api.get("/api/claims/CLM-1001")["thread_id"]
+    thread_id = dashboard.get("/api/claims/CLM-1001")["thread_id"]
     assert traces.sessions == {f"CLM-1001 {thread_id}": []}
 
 
@@ -40,9 +41,9 @@ def test_each_claim_in_a_dispatch_has_its_own_session(traces, team, only):
     only("CLM-1001", "CLM-1002", "CLM-1003")
     team()
     dispatcher.dispatch(3)
-    tag = f"run-{api.get('/api/dispatches/latest')['run_id']}"
+    tag = f"run-{dashboard.get('/api/dispatches/latest')['run_id']}"
     threads = [
-        f"{claim_id} {api.get(f'/api/claims/{claim_id}')['thread_id']}"
+        f"{claim_id} {dashboard.get(f'/api/claims/{claim_id}')['thread_id']}"
         for claim_id in ("CLM-1001", "CLM-1002", "CLM-1003")
     ]
     assert traces.sessions == dict.fromkeys(threads, [tag])
@@ -64,15 +65,11 @@ def test_importing_the_agent_leaves_the_environment_alone(monkeypatch, module):
     assert dict(os.environ) == before
 
 
-def test_model_name(monkeypatch):
+@pytest.mark.parametrize(
+    ("effort", "sent"), [("low", "low"), ("none", "none"), ("default", None)]
+)
+def test_the_reasoning_effort_that_is_sent(monkeypatch, effort, sent):
+    """Luna has a real level called none, so only "default" sends nothing."""
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.delenv("MODEL_NAME", raising=False)
-    default = model.chat_model.__wrapped__()
-    assert default.model_name == "openai/gpt-6-luna"
-    assert default.reasoning_effort == "low"
-    assert model.choice() == {"model": "openai/gpt-6-luna", "reasoning_effort": "low"}
-    monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    chosen = model.chat_model.__wrapped__()
-    assert chosen.model_name == "openrouter/free"
-    assert chosen.reasoning_effort is None
-    assert model.choice() == {"model": "openrouter/free", "reasoning_effort": "none"}
+    llm = model.chat_model.__wrapped__("openai/gpt-6-luna", effort)
+    assert (llm.model_name, llm.reasoning_effort) == ("openai/gpt-6-luna", sent)

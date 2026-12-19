@@ -107,14 +107,18 @@ def after_tools(state: ClaimState) -> str:
 
 
 def claim_graph(
-    claim_id: str, llm: BaseChatModel, checkpointer: BaseCheckpointSaver, meter: Meter
+    claim_id: str,
+    instructions: str,
+    llm: BaseChatModel,
+    checkpointer: BaseCheckpointSaver,
+    meter: Meter,
 ) -> CompiledStateGraph:
     """Build the graph for one claim."""
     url = f"/api/claims/{claim_id}"
     tool_list = claim_tools(claim_id)
     tool_node = ToolNode(tool_list, handle_tool_errors=explain)
     model_with_tools = llm.bind_tools(tool_list)
-    system_message = SystemMessage(api.get("/api/instructions")["claim"])
+    system_message = SystemMessage(instructions)
 
     def record(messages: list[AnyMessage]) -> None:
         new = [step for message in messages for step in steps(message)]

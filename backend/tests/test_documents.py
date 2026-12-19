@@ -37,7 +37,7 @@ def test_a_section_that_is_not_there(client):
 
 
 def test_the_instructions_list_the_sections_without_their_text(client):
-    instructions = client.get("/api/instructions").json()["claim"]
+    instructions = client.get("/api/configuration").json()["instructions"]
     lines = instructions.splitlines()
     for document in TITLES:
         for section in sections(document):

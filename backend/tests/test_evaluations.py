@@ -6,13 +6,7 @@ from sqlalchemy import delete, insert
 
 from backend.database import ROOT, answers, connect
 
-SETTINGS = {
-    "agents": 5,
-    "claim_set": "evaluation",
-    "tiny": False,
-    "model": "openai/gpt-6-luna",
-    "reasoning_effort": "low",
-}
+SETTINGS = {"agents": 5, "claim_set": "evaluation", "tiny": False}
 TINY = ["CLM-1104", "CLM-1106", "CLM-1110", "CLM-1112", "CLM-1114"]
 
 
@@ -173,8 +167,7 @@ def test_copies_stay_out_of_the_queue(client, evaluation):
     evaluation()
     assert client.get("/api/claims").json() == queue
     assert client.get("/api/dispatches/latest").json() is None
-    settings = {"agents": 3, "model": "m", "reasoning_effort": "low"}
-    client.post("/api/runs/dispatches", json=settings)
+    client.post("/api/runs/dispatches", json={"agents": 3})
     dispatch = client.get("/api/dispatches/latest").json()
     assert {claim["claim_id"] for claim in dispatch["claims"]} == {
         claim["claim_id"] for claim in queue

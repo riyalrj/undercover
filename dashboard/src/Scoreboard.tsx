@@ -55,8 +55,8 @@ function Row({ evaluation }: Readonly<{ evaluation: EvaluationSummary }>) {
         </a>
         <span className="note">{moment(evaluation.started_at)}</span>
         <span className="note">
-          {evaluation.model}, reasoning effort {evaluation.reasoning_effort},{" "}
-          {evaluation.agents} at once
+          Version {evaluation.version}, {evaluation.model}, reasoning effort{" "}
+          {evaluation.reasoning_effort}, {evaluation.agents} at once
         </span>
         {warning && <span className="note miss">{warning}</span>}
       </th>

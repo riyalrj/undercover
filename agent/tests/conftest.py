@@ -21,6 +21,7 @@ OUTSIDE = (
     "DATABASE_URL",
     "LANGFUSE_PUBLIC_KEY",
     "LANGFUSE_SECRET_KEY",
+    "MODEL_NAME",
     "UNDERCOVER_AGENT",
 )
 
@@ -167,7 +168,7 @@ def models(monkeypatch):
 
     def use(*llms):
         following = iter(llms)
-        monkeypatch.setattr(model, "chat_model", lambda: next(following))
+        monkeypatch.setattr(model, "chat_model", lambda *_: next(following))
 
     return use
 
@@ -178,7 +179,7 @@ def work(models):
 
     def run(llm, claim_id="CLM-1001"):
         models(llm)
-        return main.work(claim_id, None).line
+        return main.work(claim_id, main.current_setup()).line
 
     return run
 
@@ -189,7 +190,7 @@ def team(monkeypatch, script, decision):
 
     def use(members=None, other=lambda: script(decision("decline", 0))):
         team = Team(members=dict(members or {}), other=other)
-        monkeypatch.setattr(model, "chat_model", lambda: team)
+        monkeypatch.setattr(model, "chat_model", lambda *_: team)
         return team.members
 
     return use

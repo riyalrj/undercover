@@ -6,14 +6,15 @@ import httpx
 import pytest
 
 from agent import api
+from agent.tests import dashboard
 
 
 def claim(claim_id="CLM-1001"):
-    return api.get(f"/api/claims/{claim_id}")
+    return dashboard.get(f"/api/claims/{claim_id}")
 
 
 def titles(claim_id="CLM-1001"):
-    return [step["title"] for step in api.get(f"/api/claims/{claim_id}/steps")]
+    return [step["title"] for step in dashboard.get(f"/api/claims/{claim_id}/steps")]
 
 
 def tool_results(llm):
@@ -98,7 +99,7 @@ def test_the_system_prompt_comes_from_the_backend(work, script):
     llm = script("Nothing to do.")
     work(llm)
     prompt = llm.seen[0][0].text
-    assert prompt == api.get("/api/instructions")["claim"]
+    assert prompt == api.get("/api/configuration")["instructions"]
     assert prompt.startswith("# Working a claim")
 
 
@@ -158,7 +159,7 @@ def test_the_agent_works_out_a_payout(work, script, decision):
     refused, worked_out = tool_results(llm)
     assert "greater than or equal to 1" in refused
     assert json.loads(worked_out)["payout"] == 200
-    steps = api.get("/api/claims/CLM-1007/steps")
+    steps = dashboard.get("/api/claims/CLM-1007/steps")
     assert steps[3]["title"] == "Work out the payout: result"
     assert json.loads(steps[3]["detail"])["calculation"] == [
         {"step": "Jackets, limited to $300.00", "amount": 300},
@@ -172,4 +173,4 @@ def test_a_backend_error_is_raised(monkeypatch):
         api, "client", lambda: httpx.Client(base_url="http://test", transport=broken)
     )
     with pytest.raises(httpx.HTTPStatusError):
-        api.get("/api/claims")
+        api.get("/api/claims/CLM-1001")

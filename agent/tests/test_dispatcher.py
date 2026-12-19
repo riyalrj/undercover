@@ -9,7 +9,8 @@ import httpx
 import pytest
 from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 
-from agent import api, dispatcher, graph, main
+from agent import dispatcher, graph, main
+from agent.tests import dashboard
 from backend.database import ROOT
 
 LIMITED = ModelRateLimitError("429 Too Many Requests")
@@ -18,23 +19,23 @@ UNSURE = "I'm not sure."
 
 
 def claim(claim_id="CLM-1001"):
-    return api.get(f"/api/claims/{claim_id}")
+    return dashboard.get(f"/api/claims/{claim_id}")
 
 
 def statuses():
-    return {each["claim_id"]: each["status"] for each in api.get("/api/claims")}
+    return {each["claim_id"]: each["status"] for each in dashboard.get("/api/claims")}
 
 
 def titles(claim_id="CLM-1001"):
-    return [step["title"] for step in api.get(f"/api/claims/{claim_id}/steps")]
+    return [step["title"] for step in dashboard.get(f"/api/claims/{claim_id}/steps")]
 
 
 def latest():
-    return api.get("/api/dispatches/latest")
+    return dashboard.get("/api/dispatches/latest")
 
 
 def start(claim_id):
-    api.post(f"/api/claims/{claim_id}/start", {"thread_id": f"{claim_id} thread"})
+    dashboard.post(f"/api/claims/{claim_id}/start", {"thread_id": f"{claim_id} thread"})
 
 
 class Crowd:
@@ -170,7 +171,7 @@ def test_a_claim_that_had_already_failed_once(team, only, script, decision):
     only("CLM-1001")
     llm = script(UNSURE, UNSURE, decision("decline", 0))
     team({"CLM-1001": llm})
-    main.work("CLM-1001", None)
+    main.work("CLM-1001", main.current_setup())
     dispatcher.dispatch(1)
     assert statuses() == {"CLM-1001": "needs_handler"}
     assert len(llm.seen) == 2
@@ -228,20 +229,18 @@ def test_a_dispatch_skips_a_claim_that_is_being_paid(team, only, capsys):
 def test_a_claim_decided_since_the_dispatch_started_is_left_alone(team, only, capsys):
     only("CLM-1001")
     members = team()
-    run = api.post(
-        "/api/runs/dispatches", {"agents": 1, "model": "m", "reasoning_effort": "low"}
-    )
-    main.work("CLM-1001", None)
+    run = dashboard.post("/api/runs/dispatches", {"agents": 1})
+    main.work("CLM-1001", main.current_setup())
     members.clear()
-    dispatcher.run({"run_id": run["run_id"], "claims": []}, 1)
+    dispatcher.work_run(run["run_id"], 1)
     assert members == {}
     assert "CLM-1001: This claim has already been decided." in capsys.readouterr().out
 
 
 def test_a_sign_off_waits_for_the_claim_to_be_put_down(team, script, decision):
     team({"CLM-1008": script(decision("approve", 2240))})
-    main.work("CLM-1008", None)
-    api.post("/api/claims/CLM-1008/sign-off", {})
+    main.work("CLM-1008", main.current_setup())
+    dashboard.post("/api/claims/CLM-1008/sign-off", {})
     with main.locks["CLM-1008"]:
         resuming = Thread(target=main.resume, args=["CLM-1008"])
         resuming.start()

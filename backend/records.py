@@ -3,9 +3,9 @@
 from typing import Any, NoReturn
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, Connection, select
+from sqlalchemy import Column, ColumnElement, Connection, select
 
-from backend.database import claims, records, settings
+from backend.database import claims, records
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -18,14 +18,16 @@ from backend.models import (
     SignOff,
 )
 
+
+def name_of(handler_id: Column[str]) -> ColumnElement[str]:
+    """Look up a handler's name in the same query, as handler_name."""
+    name = select(records.c.record["name"].as_string())
+    handler = name.where(records.c.kind == "handler", records.c.id == handler_id)
+    return handler.scalar_subquery().label("handler_name")
+
+
 # A claim's columns, with the name of the handler who signed it off.
-CLAIM = (
-    *claims.c,
-    select(records.c.record["name"].as_string())
-    .where(records.c.kind == "handler", records.c.id == claims.c.signed_off_by)
-    .scalar_subquery()
-    .label("handler_name"),
-)
+CLAIM = (*claims.c, name_of(claims.c.signed_off_by))
 
 
 def no_claim(claim_id: str) -> NoReturn:
@@ -69,11 +71,6 @@ def to_claim(claim: dict[str, Any]) -> Claim:
             "copy_of": copy_of,
         }
     )
-
-
-def approval_limit(db: Connection) -> float:
-    """Return the largest payout that needs no sign-off."""
-    return db.execute(select(settings.c.payout_approval_limit)).scalar_one()
 
 
 def list_claims(db: Connection) -> list[ClaimSummary]:

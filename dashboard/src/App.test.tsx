@@ -1,11 +1,4 @@
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { WAITING, stubBackend } from "./testing";
@@ -112,28 +105,4 @@ it("says when the backend is down, and recovers", async () => {
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("table")).toBeDefined();
-});
-
-it("shows the agent's instructions, read only", async () => {
-  const backend = stubBackend({
-    "/api/claims": CLAIMS,
-    "/api/instructions": {
-      claim:
-        "# Working a claim\n\n## Contents\n\n### The claims manual\n\n9. Repeat claims\n",
-    },
-  });
-  render(<App />);
-  await screen.findByRole("table");
-  act(() => {
-    window.location.hash = "#/instructions";
-  });
-  expect(
-    await screen.findByRole("heading", { name: "Working a claim" }),
-  ).toBeDefined();
-  expect(screen.getByText("Repeat claims")).toBeDefined();
-  expect(screen.queryByRole("textbox")).toBeNull();
-  await waitFor(() => {
-    expect(document.title).toBe("Agent instructions | UnderCover");
-  });
-  expect(backend).toHaveBeenCalledWith("/api/instructions", undefined);
 });

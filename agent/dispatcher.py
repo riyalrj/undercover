@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import RetryPolicy, Send
 
 from agent import api, main, model
+from agent.main import Setup
 
 # A claim that hits a rate limit or a timeout waits 4, 8, 16, 32 and 64 seconds.
 ATTEMPTS = 6
@@ -20,46 +21,39 @@ ATTEMPTS = 6
 class Dispatch(TypedDict):
     """What the dispatcher keeps for one run. How each claim ended is in the records."""
 
-    run_id: int | None
     claims: list[str]
+    setup: Setup
 
 
 class Job(TypedDict):
     """What a worker is given."""
 
-    run_id: int | None
     claim_id: str
-
-
-def list_claims(state: Dispatch) -> Dispatch:
-    """List the claims to work in this run, unless one was named."""
-    if state["claims"]:
-        return state
-    claims = api.get(f"/api/runs/{state['run_id']}/claims")
-    return {**state, "claims": [claim["claim_id"] for claim in claims]}
+    setup: Setup
 
 
 def fan_out(state: Dispatch) -> list[Send]:
     """Send each claim to a claim agent."""
-    run_id = state["run_id"]
+    setup = state["setup"]
     return [
-        Send("work_claim", Job(run_id=run_id, claim_id=claim_id))
+        Send("work_claim", Job(claim_id=claim_id, setup=setup))
         for claim_id in state["claims"]
     ]
 
 
 def work_claim(state: Job) -> None:
     """Work one claim, and try it once more if it fails and goes back in the queue."""
+    claim_id, setup = state["claim_id"], state["setup"]
     while True:
         # In a context of its own, the claim's graph and its trace are apart from ours.
-        report = Context().run(main.work, state["claim_id"], state["run_id"])
+        report = Context().run(main.work, claim_id, setup)
         print(report.line, flush=True)
-        if not (report.back_in_the_queue and state["run_id"]):
+        if not (report.back_in_the_queue and setup.run_id):
             return
 
 
-def run(claims: Dispatch, agents: int) -> None:
-    """Work a run's claims, or one named claim, with up to N claim agents at once."""
+def run(claims: list[str], setup: Setup, agents: int) -> None:
+    """Work some claims, with up to N claim agents at once."""
     handled: list[BaseException] = []
 
     def leave_in_progress(state: Job, error: NodeError) -> None:
@@ -74,37 +68,38 @@ def run(claims: Dispatch, agents: int) -> None:
         retry_on=model.BUSY,
     )
     builder = StateGraph(Dispatch)
-    builder.add_node("list_claims", list_claims)
     # LangGraph's types leave out the error that it gives a handler.
     handler: Any = leave_in_progress
     builder.add_node(
         "work_claim", work_claim, retry_policy=retry, error_handler=handler
     )
-    builder.add_edge(START, "list_claims")
-    builder.add_conditional_edges("list_claims", fan_out, ["work_claim"])
+    builder.add_conditional_edges(START, fan_out, ["work_claim"])
     builder.add_edge("work_claim", END)
+    work = Dispatch(claims=claims, setup=setup)
     try:
-        builder.compile().invoke(claims, {"max_concurrency": agents})
+        builder.compile().invoke(work, {"max_concurrency": agents})
     except Exception as error:
         # LangGraph 1.2 raises a handled error again once every claim has been worked.
         if error not in handled:
             raise
 
 
-def start(kind: str, settings: dict[str, Any]) -> None:
-    """Record a new run, and work its claims."""
-    run_id = api.post(f"/api/runs/{kind}", {**settings, **model.choice()})["run_id"]
-    run({"run_id": run_id, "claims": []}, settings["agents"])
-    for thread_id in api.post(f"/api/runs/{run_id}/finish", {}):
+def work_run(run_id: int, agents: int) -> None:
+    """Work the claims of a run, on the version of the configuration that it uses."""
+    url = f"/api/runs/{run_id}"
+    claims = [claim["claim_id"] for claim in api.get(f"{url}/claims")]
+    run(claims, Setup(api.get(f"{url}/configuration"), run_id), agents)
+    for thread_id in api.post(f"{url}/finish", {}):
         main.clear(thread_id)
 
 
 def dispatch(agents: int) -> None:
     """Work every claim left in progress and every waiting claim."""
-    start("dispatches", {"agents": agents})
+    run_id = api.post("/api/runs/dispatches", {"agents": agents})["run_id"]
+    work_run(run_id, agents)
 
 
 def evaluate(agents: int, claim_set: str, *, tiny: bool) -> None:
     """Work copies of a labelled set's claims, or of just its tiny ones."""
     settings = {"agents": agents, "claim_set": claim_set, "tiny": tiny}
-    start("evaluations", settings)
+    work_run(api.post("/api/runs/evaluations", settings)["run_id"], agents)

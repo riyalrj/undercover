@@ -7,12 +7,17 @@ from fastapi import HTTPException
 from sqlalchemy import Connection, RowMapping, insert, select
 
 from backend.database import answers, claims, held_out_claims, runs
-from backend.models import EvaluatedClaim, Evaluation, EvaluationSummary, NewEvaluation
+from backend.models import (
+    EvaluatedClaim,
+    Evaluation,
+    EvaluationSummary,
+    StartEvaluation,
+)
 from backend.runs import SPENT, add_claims, length, record
 from backend.scores import Answer, answer, cost_of_mistake, is_right, score
 
 
-def record_evaluation(db: Connection, new: NewEvaluation) -> int:
+def record_evaluation(db: Connection, new: StartEvaluation) -> int:
     """Start an evaluation over new copies of a set's claims, oldest first."""
     run_id = record(db, **new.model_dump())
     originals = claims if new.claim_set == "evaluation" else held_out_claims

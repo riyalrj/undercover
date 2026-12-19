@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-SETTINGS = {"agents": 3, "model": "openrouter/free", "reasoning_effort": "none"}
+SETTINGS = {"agents": 3}
 
 
 @pytest.fixture

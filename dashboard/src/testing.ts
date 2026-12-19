@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import type {
   Claim,
   ClaimSummary,
+  Configuration,
   Customer,
   Dispatch,
   EvaluatedClaim,
@@ -9,6 +10,7 @@ import type {
   Handler,
   Policy,
   RunClaim,
+  Settings,
 } from "./types";
 
 export const DANA: Handler = {
@@ -37,12 +39,13 @@ export const STORED_SESSION = "sb-supabase-auth-token";
 
 /**
  * Sign Dana Whitfield in, and answer requests from a map of paths to replies.
- * A number is an error status.
+ * A number is an error status, and a promise is a reply still on its way.
  */
 export function stubBackend(replies: Record<string, unknown>) {
   localStorage.setItem(STORED_SESSION, JSON.stringify(SESSION));
   const backend = vi.fn((path: string) => {
     const reply = { "/api/me": DANA, ...replies }[path];
+    if (reply instanceof Promise) return reply as Promise<Response>;
     if (reply instanceof Response) return Promise.resolve(reply);
     return Promise.resolve(
       typeof reply === "number"
@@ -53,6 +56,19 @@ export function stubBackend(replies: Record<string, unknown>) {
   vi.stubGlobal("fetch", backend);
   vi.stubGlobal("scrollTo", vi.fn());
   return backend;
+}
+
+/** Give dialogs what the tests' browser leaves out: opening and closing. */
+export function stubDialogs() {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    },
+  });
 }
 
 export const WAITING: ClaimSummary = {
@@ -92,6 +108,7 @@ export const DISPATCH: Dispatch = {
   run_id: 3,
   status: "running",
   agents: 3,
+  version: 1,
   model: "openai/gpt-6-luna",
   reasoning_effort: "low",
   started_at: "2026-12-19T10:00:00+00:00",
@@ -208,6 +225,7 @@ export const EVALUATION: Evaluation = {
   claim_set: "held_out",
   tiny: true,
   agents: 5,
+  version: 1,
   model: "openai/gpt-6-luna",
   reasoning_effort: "low",
   started_at: "2026-12-19T10:00:00+00:00",
@@ -255,5 +273,82 @@ export const EVALUATION: Evaluation = {
       correct: false,
       cost_of_mistake: 50,
     },
+  ],
+};
+
+export const SETTINGS: Settings = {
+  payout_approval_limit: 1000,
+  objectives: { accuracy: 0.6, grade: 1 },
+  noise: {
+    accuracy: 0.1,
+    grade: 0.15,
+    cost_per_claim: 0.15,
+    seconds_per_claim: 0.15,
+  },
+  tolerance: {
+    accuracy: 0.1,
+    grade: 0.15,
+    cost_per_claim: 1,
+    seconds_per_claim: 0.25,
+  },
+  round_spending_limit: 0.5,
+  agents: 25,
+  changed_at: "2026-12-19T10:00:00+00:00",
+  changed_by: null,
+  models: [
+    {
+      model: "openai/gpt-6-luna",
+      reasoning_efforts: ["none", "low", "medium"],
+      input_price: 0.1,
+      output_price: 0.5,
+    },
+  ],
+  model_name: null,
+};
+
+export const VERSION_1: Configuration = {
+  version: 1,
+  status: "replaced",
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  based_on: null,
+  reason: "The claim agent as our team wrote it.",
+  proposed_by: "Our team",
+  approved_by: null,
+  created_at: "2026-12-19T10:00:00+00:00",
+  instructions: "# Working a claim\n\nCheck the dates.\n",
+  contents: "\n## Contents\n\n### The claims manual\n\n9. Repeat claims",
+  before: null,
+  changes: [],
+};
+
+export const VERSION_2: Configuration = {
+  ...VERSION_1,
+  version: 2,
+  status: "current",
+  reasoning_effort: "medium",
+  based_on: 1,
+  reason: "It approved a claim that was filed too late.",
+  proposed_by: "The improver",
+  approved_by: "Dana Whitfield",
+  instructions: "# Working a claim\n\nCheck the filing date.\n",
+  before: VERSION_1,
+  changes: [
+    { kind: "same", parts: [{ text: "# Working a claim", changed: false }] },
+    {
+      kind: "removed",
+      parts: [
+        { text: "Check the ", changed: false },
+        { text: "dates.", changed: true },
+      ],
+    },
+    {
+      kind: "added",
+      parts: [
+        { text: "Check the ", changed: false },
+        { text: "filing date.", changed: true },
+      ],
+    },
+    { kind: "gap", parts: [{ text: "3 unchanged lines", changed: false }] },
   ],
 };

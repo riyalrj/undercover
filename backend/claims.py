@@ -11,17 +11,13 @@ from typing import Any, NoReturn
 from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select, update
 
-from backend.database import claims, steps, work
+from backend import settings
+from backend.database import claims, now, steps, work
 from backend.models import Claim, Handler, NewDecision, NewStep, NewWork, Step
-from backend.records import CLAIM, approval_limit, claim_row, to_claim
+from backend.records import CLAIM, claim_row, to_claim
 
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
-
-
-def now() -> str:
-    """Return the time in UTC."""
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def refuse(reason: str) -> NoReturn:
@@ -96,9 +92,10 @@ def decide(db: Connection, claim_id: str, new: NewDecision) -> Claim:
         refuse("This claim already has a different decision.")
     if claim["status"] != "in_progress":
         refuse("Only a claim in progress can be decided.")
+    limit = settings.get(db).payout_approval_limit
     if new.decision != "approve":
         status = "decided"
-    elif new.payout > approval_limit(db):
+    elif new.payout > limit:
         status = "awaiting_sign_off"
     else:
         status = "in_progress"
@@ -107,17 +104,18 @@ def decide(db: Connection, claim_id: str, new: NewDecision) -> Claim:
         claim_id,
         status=status,
         decided_at=now(),
+        approval_limit=limit,
         **new.model_dump(),
     )
 
 
-def check_payment(db: Connection, claim: dict[str, Any], amount: float) -> None:
+def check_payment(claim: dict[str, Any], amount: float) -> None:
     """Refuse a payment that breaks a rule."""
     if claim["decision"] != "approve":
         refuse("Only an approved claim can be paid.")
-    if not claim["signed_off_at"] and claim["payout"] > (limit := approval_limit(db)):
+    if not claim["signed_off_at"] and claim["payout"] > claim["approval_limit"]:
         refuse(
-            f"Payment blocked. The payout is over ${limit:,.2f}, "
+            f"Payment blocked. The payout is over ${claim['approval_limit']:,.2f}, "
             "so it waits until a handler signs off."
         )
     if amount != claim["payout"]:
@@ -127,7 +125,7 @@ def check_payment(db: Connection, claim: dict[str, Any], amount: float) -> None:
 def pay(db: Connection, claim_id: str, amount: float) -> Claim:
     """Record the payment of an approved claim. This is the only way to pay one."""
     claim = claim_row(db, claim_id, lock=True)
-    check_payment(db, claim, amount)
+    check_payment(claim, amount)
     if claim["paid_at"]:
         return to_claim(claim)
     return save(db, claim_id, status="decided", paid_amount=amount, paid_at=now())

@@ -26,6 +26,10 @@ DocumentName = Literal["policy_wording", "claims_manual"]
 RunStatus = Literal["running", "finished", "stopped"]
 ClaimSet = Literal["evaluation", "held_out"]
 Agents = Annotated[int, Field(ge=1, le=25)]
+Share = Annotated[float, Field(ge=0, le=1)]
+# From 0 for an F to 3 for an A.
+Grade = Annotated[float, Field(ge=0, le=3)]
+VersionStatus = Literal["current", "replaced", "rolled_back", "in_test"]
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",
@@ -205,10 +209,95 @@ class Section(BaseModel):
     text: str
 
 
-class Instructions(BaseModel):
-    """The agent's instructions for working a claim."""
+class RunConfiguration(BaseModel):
+    """What the claim agent is built from."""
 
-    claim: str
+    version: int
+    instructions: str
+    model: str
+    reasoning_effort: str
+
+
+class ConfigurationSummary(BaseModel):
+    """A version of the claim agent's configuration, with how it came about."""
+
+    version: int
+    status: VersionStatus
+    model: str
+    reasoning_effort: str
+    based_on: int | None
+    reason: str
+    proposed_by: str
+    approved_by: str | None
+    created_at: str
+
+
+class DiffPart(BaseModel):
+    """Some words of a line, and whether they changed."""
+
+    text: str
+    changed: bool
+
+
+class DiffLine(BaseModel):
+    """A line of a comparison. A gap stands for the unchanged lines left out."""
+
+    kind: Literal["same", "added", "removed", "gap"]
+    parts: list[DiffPart]
+
+
+class Configuration(ConfigurationSummary):
+    """A version in full, with what it changed from the one it was made from."""
+
+    instructions: str
+    contents: str
+    before: ConfigurationSummary | None
+    changes: list[DiffLine]
+
+
+class AllowedModel(BaseModel):
+    """A model the claim agent may use, with its price for a million tokens."""
+
+    model: str
+    reasoning_efforts: list[str]
+    input_price: float
+    output_price: float
+
+
+class Objectives(BaseModel):
+    """The least that a version may score on the held-out set."""
+
+    accuracy: Share
+    grade: Grade
+
+
+class Margins(BaseModel):
+    """How far each measure may move. Cost and time are shares of the old value."""
+
+    accuracy: Share
+    grade: Grade
+    cost_per_claim: Annotated[float, Field(ge=0, le=10)]
+    seconds_per_claim: Annotated[float, Field(ge=0, le=10)]
+
+
+class NewSettings(BaseModel):
+    """The settings that a senior handler can change."""
+
+    payout_approval_limit: Amount
+    objectives: Objectives
+    noise: Margins
+    tolerance: Margins
+    round_spending_limit: Amount
+    agents: Agents
+
+
+class Settings(NewSettings):
+    """The settings as they are now, with the models allowed."""
+
+    changed_at: str
+    changed_by: str | None
+    models: list[AllowedModel]
+    model_name: str | None
 
 
 class RunClaim(BaseModel):
@@ -248,6 +337,7 @@ class Dispatch(BaseModel):
     run_id: int
     status: RunStatus
     agents: int
+    version: int
     model: str
     reasoning_effort: str
     started_at: str
@@ -296,6 +386,7 @@ class EvaluationSummary(BaseModel):
     claim_set: ClaimSet
     tiny: bool
     agents: int
+    version: int
     model: str
     reasoning_effort: str
     started_at: str
@@ -324,25 +415,11 @@ class StartDispatch(BaseModel):
     agents: Agents
 
 
-class NewDispatch(StartDispatch):
-    """The settings of a dispatch that is starting."""
-
-    model: Text
-    reasoning_effort: Text
-
-
 class StartEvaluation(StartDispatch):
     """The labelled set to work, whole or just its tiny claims."""
 
     claim_set: ClaimSet
     tiny: bool
-
-
-class NewEvaluation(StartEvaluation):
-    """The settings of an evaluation that is starting."""
-
-    model: Text
-    reasoning_effort: Text
 
 
 class NewStart(BaseModel):

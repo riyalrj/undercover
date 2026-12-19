@@ -2,12 +2,13 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { getMe, useApi } from "./api";
 import { signOut, useSignedIn } from "./auth";
 import { ClaimPage } from "./ClaimPage";
+import { ConfigurationPage, VersionPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { HandlerContext } from "./handler";
-import { InstructionsPage } from "./InstructionsPage";
 import { Problem } from "./Problem";
 import { Queue } from "./Queue";
 import { Scoreboard } from "./Scoreboard";
+import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
 
 function subscribe(onChange: () => void) {
@@ -17,27 +18,33 @@ function subscribe(onChange: () => void) {
   };
 }
 
+/** Find the page at an address such as #/claims/CLM-1001. */
 function page(hash: string) {
-  if (hash === "#/instructions") return <InstructionsPage />;
-  if (hash === "#/scoreboard") return <Scoreboard />;
-  const runId = /^#\/evaluations\/(\d+)$/.exec(hash)?.[1];
-  if (runId) return <EvaluationPage key={runId} runId={runId} />;
-  const claimId = /^#\/claims\/([\w-]+)$/.exec(hash)?.[1];
-  return claimId ? <ClaimPage key={claimId} claimId={claimId} /> : <Queue />;
-}
-
-/** Say which link a page belongs under. An evaluation's copies end in its number. */
-function section(hash: string) {
-  if (hash === "#/instructions") return hash;
-  const evaluating = /^#\/(?:scoreboard|evaluations|claims\/[\w-]+-E\d+$)/;
-  return evaluating.test(hash) ? "#/scoreboard" : "#/";
+  const [, name, id] = hash.split("/");
+  if (name === "claims" && id) return <ClaimPage key={id} claimId={id} />;
+  if (name === "scoreboard") return <Scoreboard />;
+  if (name === "evaluations" && id)
+    return <EvaluationPage key={id} runId={id} />;
+  if (name === "configuration")
+    return id ? <VersionPage key={id} id={id} /> : <ConfigurationPage />;
+  if (name === "settings") return <SettingsPage />;
+  return <Queue />;
 }
 
 const LINKS = [
   ["#/", "Queue"],
   ["#/scoreboard", "Scoreboard"],
-  ["#/instructions", "Instructions"],
+  ["#/configuration", "Configuration"],
+  ["#/settings", "Settings"],
 ];
+
+/** Say which link a page belongs under. An evaluation's copies end in its number. */
+function section(hash: string) {
+  if (/^#\/(?:evaluations|claims\/[\w-]+-E\d+$)/.test(hash))
+    return "#/scoreboard";
+  const [, ...others] = LINKS.map(([href]) => href);
+  return others.find((href) => hash.startsWith(href)) ?? "#/";
+}
 
 function Navigation({ hash }: Readonly<{ hash: string }>) {
   return (

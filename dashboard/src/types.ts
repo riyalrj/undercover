@@ -121,6 +121,7 @@ export interface Dispatch {
   run_id: number;
   status: RunStatus;
   agents: number;
+  version: number;
   model: string;
   reasoning_effort: string;
   started_at: string;
@@ -146,6 +147,7 @@ export interface EvaluationSummary {
   claim_set: ClaimSet;
   tiny: boolean;
   agents: number;
+  version: number;
   model: string;
   reasoning_effort: string;
   started_at: string;
@@ -177,6 +179,56 @@ export interface Evaluation extends EvaluationSummary {
   claims: EvaluatedClaim[];
 }
 
-export interface Instructions {
-  claim: string;
+export type VersionStatus = "current" | "replaced" | "rolled_back" | "in_test";
+
+export interface ConfigurationSummary {
+  version: number;
+  status: VersionStatus;
+  model: string;
+  reasoning_effort: string;
+  based_on: number | null;
+  reason: string;
+  proposed_by: string;
+  approved_by: string | null;
+  created_at: string;
+}
+
+export interface DiffLine {
+  kind: "same" | "added" | "removed" | "gap";
+  parts: { text: string; changed: boolean }[];
+}
+
+export interface Configuration extends ConfigurationSummary {
+  instructions: string;
+  contents: string;
+  before: ConfigurationSummary | null;
+  changes: DiffLine[];
+}
+
+export interface Margins {
+  accuracy: number;
+  grade: number;
+  cost_per_claim: number;
+  seconds_per_claim: number;
+}
+
+export interface NewSettings {
+  payout_approval_limit: number;
+  objectives: { accuracy: number; grade: number };
+  noise: Margins;
+  tolerance: Margins;
+  round_spending_limit: number;
+  agents: number;
+}
+
+export interface Settings extends NewSettings {
+  changed_at: string;
+  changed_by: string | null;
+  models: {
+    model: string;
+    reasoning_efforts: string[];
+    input_price: number;
+    output_price: number;
+  }[];
+  model_name: string | null;
 }

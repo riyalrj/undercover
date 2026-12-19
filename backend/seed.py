@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import delete, insert, inspect, table
 from sqlalchemy.schema import CreateSchema
 
+from backend import configurations, settings
 from backend.database import (
     ROOT,
     SCHEMA,
@@ -13,10 +14,10 @@ from backend.database import (
     claims,
     held_out_claims,
     records,
-    settings,
     tables,
     transaction,
 )
+from backend.models import NewSettings
 
 # Where the agent saves its progress, on Supabase.
 PROGRESS = {"checkpoints", "checkpoint_blobs", "checkpoint_writes"}
@@ -43,6 +44,9 @@ def seed() -> int:
         ("held_out", read("evals/held_out_decisions.json")),
     ]
     limit = read("company.json")["payout_approval_limit"]
+    first_settings = NewSettings(
+        payout_approval_limit=limit, **read("improvement.json")
+    )
     with transaction() as db:
         if db.dialect.name == "postgresql":
             db.execute(CreateSchema(SCHEMA, if_not_exists=True))
@@ -80,7 +84,8 @@ def seed() -> int:
                 for row in rows
             ],
         )
-        db.execute(insert(settings).values(payout_approval_limit=limit))
+        settings.change(db, first_settings, None)
+        configurations.add_first(db)
     return len(queue)
 
 
