@@ -248,22 +248,22 @@ With stub models, as tests:
 
 **Success criteria**
 
-- [ ] `npm run check` passes with `.env` moved out of the way. I put it back straight after
-- [ ] The documents match the product
+- [x] `npm run check` passes with `.env` moved out of the way. I put it back straight after
+- [x] The documents match the product
 
 On Supabase with Langfuse, after `npm run seed`, with scripted replies that take as long as a real model:
 
-- [ ] A dispatch at N=3 is stopped partway by killing every process on port 8002, and `npm run dev` stops with it. After a restart the dispatch shows as stopped
-- [ ] A dispatch at N=25 carries on the claims left in progress as the same attempts, and the start times of the rest show 25 at work at once. It takes well under the sum of its claims' times
-- [ ] No claim fails for want of a connection, and the Supabase MCP server shows no more than 12 connections for `postgres` during the dispatch
-- [ ] I report the time for a claim at N=3 and at N=25, and where any difference comes from
-- [ ] A sign-off is paid within five seconds, and I report the times. Today it takes 3.6 to 4.9 seconds with nothing else running
-- [ ] An evaluation of the evaluation set at N=25 and one of the tiny held-out claims at N=5 appear on the scoreboard, and the queue's counts don't change
-- [ ] Through Langfuse's API, the N=25 dispatch's claims are found together by its tag
+- [x] A dispatch at N=3 is stopped partway by killing every process on port 8002, and `npm run dev` stops with it. After a restart the dispatch shows as stopped
+- [x] A dispatch at N=25 carries on the claims left in progress as the same attempts, and the start times of the rest show 25 at work at once. It takes well under the sum of its claims' times. The three claims left in progress carried on with the same threads and no failures. By then only 16 claims were left, and all 16 started within five seconds. The run took 48 seconds, against 429 for its claims added up. The evaluation at N=25 had all 25 at work at once
+- [x] No claim fails for want of a connection, and the Supabase MCP server shows no more than 12 connections for `postgres` during the dispatch. It showed 9 each time, with up to 23 claims in progress
+- [x] I report the time for a claim at N=3 and at N=25, and where any difference comes from. The median was 21 seconds at N=3, 30 with 16 at work and 36 to 39 with 25. The difference is the wait for one of the 4 connections that each process has: 15 seconds for each claim with 25 at work, and almost nothing at N=3
+- [ ] A sign-off is paid within five seconds, and I report the times. Today it takes 3.6 to 4.9 seconds with nothing else running. **Not met with 25 claims at work:** it took 3.2 seconds with nothing else running, 4.9 with 16 claims at work and 7.1 with 25. The sign-off waits for the same connections as the claims do
+- [x] An evaluation of the evaluation set at N=25 and one of the tiny held-out claims at N=5 appear on the scoreboard, and the queue's counts don't change
+- [x] Through Langfuse's API, the N=25 dispatch's claims are found together by its tag
 
 On the free model, after another `npm run seed`:
 
-- [ ] An evaluation of the five tiny held-out claims at N=3 finishes and shows on the scoreboard with every measure
+- [ ] An evaluation of the five tiny held-out claims at N=3 finishes and shows on the scoreboard with every measure. **Partly done:** it finished with every measure, but the day's free requests ran out after 15 replies, so the agent decided one claim of the five. It waited and left the others, as it should. Start it again on a day with its 50 requests unused. It needs no reseed
 
 On the default model. **These need credit on the OpenRouter account**, so they stay unticked until there is some:
 

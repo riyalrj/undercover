@@ -1,5 +1,5 @@
 import { cost, duration, money, percent } from "./format";
-import type { Scores } from "./types";
+import type { EvaluationSummary, Scores } from "./types";
 
 /** An evaluation's measures, in the order we show them. */
 export const MEASURES: [string, (scores: Scores) => string][] = [
@@ -10,3 +10,10 @@ export const MEASURES: [string, (scores: Scores) => string][] = [
   ["Model cost per claim", (scores) => cost(scores.model_cost_per_claim)],
   ["Time per claim", (scores) => duration(scores.seconds_per_claim)],
 ];
+
+/** Warn that the scores count claims that the agent never got to finish. */
+export function shortfall(evaluation: EvaluationSummary) {
+  const { scores, claims_worked, claims_in_total } = evaluation;
+  if (!scores || claims_worked === claims_in_total) return null;
+  return `Only ${String(claims_worked)} of ${String(claims_in_total)} claims worked. The rest count as referred.`;
+}

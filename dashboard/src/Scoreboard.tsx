@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { listEvaluations, startEvaluation, useApi } from "./api";
 import { duration, moment, setName } from "./format";
-import { MEASURES } from "./measures";
+import { MEASURES, shortfall } from "./measures";
 import { Problem } from "./Problem";
 import { StartForm } from "./StartForm";
 import type { ClaimSet, EvaluationSummary } from "./types";
@@ -45,6 +45,7 @@ function NewEvaluation() {
 
 function Row({ evaluation }: Readonly<{ evaluation: EvaluationSummary }>) {
   const { run_id, claim_set, tiny, scores, seconds } = evaluation;
+  const warning = shortfall(evaluation);
   const worked = `${String(evaluation.claims_worked)} of ${String(evaluation.claims_in_total)} claims`;
   return (
     <tr>
@@ -57,6 +58,7 @@ function Row({ evaluation }: Readonly<{ evaluation: EvaluationSummary }>) {
           {evaluation.model}, reasoning effort {evaluation.reasoning_effort},{" "}
           {evaluation.agents} at once
         </span>
+        {warning && <span className="note miss">{warning}</span>}
       </th>
       {scores && seconds !== null ? (
         <>

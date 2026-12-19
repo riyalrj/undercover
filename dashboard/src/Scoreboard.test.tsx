@@ -117,6 +117,19 @@ it("shows how far an evaluation has got, and then its scores", async () => {
   expect(cells(rowOf("Evaluation set"))).toContain("$1,575.50");
 });
 
+it("warns when the scores count claims that weren't worked", async () => {
+  const warning = "Only 1 of 4 claims worked. The rest count as referred.";
+  const busy = { ...EVALUATION, claims_worked: 1 };
+  const { replies } = await openScoreboard([busy, EVALUATION]);
+  expect(screen.getAllByText(warning)).toHaveLength(1);
+  cleanup();
+  replies["/api/evaluations/4"] = busy;
+  window.location.hash = "#/evaluations/4";
+  render(<App />);
+  await settle();
+  expect(screen.getByText(warning)).toBeDefined();
+});
+
 it("starts an evaluation with the claims and the agents chosen", async () => {
   const { replies, backend } = await openScoreboard([]);
   fireEvent.change(screen.getByLabelText("Claims"), {

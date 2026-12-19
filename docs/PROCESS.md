@@ -12,6 +12,11 @@ The checks need no `.env` and no outside service: they use SQLite files of their
 
 The pre-commit hook runs the format, lint, type and unit test checks on every commit.
 
+Some plans also ask for live runs, on Supabase with a real model. Run `npm run seed` once first, and keep to the runs that the plan lists: they cost money, or the day's free requests. A change to the dispatcher or the claim agent needs these:
+
+- A dispatch at 3 claims at once, stopped partway, then one at 25 that finishes the queue
+- An evaluation of the evaluation set at 25 at once, and one of the held-out set's five tiny claims at 5
+
 ## Planning
 
 When asked to plan, as in "Please plan the pilot", write the plan to `docs/PLAN.md` and write no code.

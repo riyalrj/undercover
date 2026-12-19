@@ -8,7 +8,7 @@ import {
   money,
   setName,
 } from "./format";
-import { MEASURES } from "./measures";
+import { MEASURES, shortfall } from "./measures";
 import { Problem } from "./Problem";
 import { StatusMark } from "./StatusMark";
 import type { Decision, EvaluatedClaim, Evaluation } from "./types";
@@ -152,6 +152,8 @@ export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
     id: runId,
     live: true,
   });
+  const note =
+    evaluation && (STATES[evaluation.status] ?? shortfall(evaluation));
   return (
     <>
       <title>{`Evaluation ${runId} | UnderCover`}</title>
@@ -162,7 +164,7 @@ export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
             Evaluation {runId}: {setName(evaluation.claim_set, evaluation.tiny)}
           </h1>
           <section className="panel run" aria-label="Scores">
-            {STATES[evaluation.status] && <p>{STATES[evaluation.status]}</p>}
+            {note && <p>{note}</p>}
             <Facts evaluation={evaluation} />
           </section>
           <Claims claims={evaluation.claims} />
