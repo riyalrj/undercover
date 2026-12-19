@@ -244,12 +244,12 @@ And on Supabase, with scripted replies:
 
 **Success criteria**
 
-- [ ] `npm run check` passes with `.env` moved out of the way. I put it back straight after
-- [ ] On Supabase, with scripted replies, a run capped at five claims works five. One waits for a sign-off, is signed off on the dashboard and is paid
-- [ ] During that run, Supabase shows no more than 12 connections for `postgres`, through the Supabase MCP server
-- [ ] Through Langfuse's API, the held claim's session has traces from before and after the sign-off
-- [ ] `docs/SPEC.md` (its section on working the queue), `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is. The spec's Rules are unchanged
-- [ ] On the free model, after `npm run seed`, `uv run -m agent --max-claims 3` is killed during its first claim and started again. The first claim carries on, then the new run works three more
+- [x] `npm run check` passes with `.env` moved out of the way. I put it back straight after
+- [x] On Supabase, with scripted replies, a run capped at five claims works five. One waits for a sign-off, is signed off on the dashboard and is paid
+- [x] During that run, Supabase shows no more than 12 connections for `postgres`, through the Supabase MCP server
+- [x] Through Langfuse's API, the held claim's session has traces from before and after the sign-off
+- [x] `docs/SPEC.md` (its section on working the queue), `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is. The spec's Rules are unchanged
+- [x] On the free model, after `npm run seed`, `uv run -m agent --max-claims 3` is killed during its first claim and started again. The first claim carries on, then the new run works three more
 - [ ] On the default model, after `npm run seed`, `uv run -m agent --max-claims 5` works five claims, and one over the limit is signed off and paid. **This needs credit on the OpenRouter account**, so it stays unticked until there is some
 
 At the end I reset the queue, so you start with 25 waiting claims.

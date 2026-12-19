@@ -63,8 +63,12 @@ def claim(claim_id="CLM-1001"):
     return api.get(f"/api/claims/{claim_id}")
 
 
-def titles(claim_id="CLM-1001"):
-    return [step["title"] for step in api.get(f"/api/claims/{claim_id}/steps")]
+def steps(claim_id="CLM-1001"):
+    return api.get(f"/api/claims/{claim_id}/steps")
+
+
+def titles():
+    return [step["title"] for step in steps()]
 
 
 def latest_run():
@@ -185,6 +189,20 @@ def test_a_payment_that_fails_is_made_by_the_next_run(
     assert agent("", script(), script("Done.", "Done."))[0] == (
         "CLM-1001: approved $420.00, paid"
     )
+
+
+def test_a_signed_off_payment_that_fails_is_made_by_the_next_run(
+    agent, fail_once, script, decision
+):
+    agent("CLM-1008", script(decision("approve", 2240)))
+    sign_off("CLM-1008")
+    fail_once("/payment", httpx.ConnectError("Connection refused"))
+    [report] = agent("CLM-1008", script())
+    assert report.startswith("CLM-1008: approved $2,240.00, not paid yet.")
+
+    assert agent("CLM-1008", script()) == ["CLM-1008: approved $2,240.00, paid"]
+    [paid] = [s for s in steps("CLM-1008") if s["title"] == "Paid $2,240.00"]
+    assert paid["detail"] == "After the sign-off by Dana Whitfield."
 
 
 def test_naming_a_claim_leaves_the_others_alone(agent, stopped, script, decision):

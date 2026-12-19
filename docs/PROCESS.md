@@ -1,12 +1,14 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend and the dashboard.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent's service and the dashboard, with the settings in `.env`. `npm run seed` resets the queue on Supabase.
 
 `npm run check` runs every check:
 
 - Python: ruff (lint and format), pyright, and pytest with 80% coverage
 - TypeScript: ESLint, Prettier, tsc, and vitest with 80% coverage
 - Playwright end-to-end tests
+
+The checks need no `.env` and no outside service: they use SQLite files of their own, stub models and a stand-in for the agent's service. The end-to-end tests have their own ports, so they can run beside `npm run dev`.
 
 The pre-commit hook runs the format, lint, type and unit test checks on every commit.
 

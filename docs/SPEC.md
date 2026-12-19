@@ -15,8 +15,12 @@ The agent plans its work as a to-do list and keeps it up to date. It hands each 
 - read the claim, the customer's policy and claim history
 - look up the sections it needs in the policy wording and the claims manual, as a handler would
 - approve, decline or refer the claim
-- work out the payout when it approves
+- work out the payout with our payout rules when it approves
 - explain the decision in two or three sentences, along with the relevant section of the policy wording or the manual
+
+When a payout is over $1,000, the agent stops work on that claim, waits for a handler and gets on with the queue. As soon as a handler signs off, it picks the claim up from where it stopped and pays it. Until then the claim shows as waiting for sign-off, and between the sign-off and the payment as in progress.
+
+The agent's work survives a restart. If it is stopped partway through a claim, the next run carries on from where it got to, before it takes any new claims, and that doesn't count as a failed try. The same goes for a claim signed off while the agent wasn't running. A claim carried on this way doesn't count towards the run's cap.
 
 Our goal is to handle claims straight through, as accurately as our handlers do.
 
