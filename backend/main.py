@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend import claims, documents, records, runs
+from backend import claims, documents, payout, records, runs
 from backend.database import ROOT, connect, is_empty, transaction
 from backend.models import (
     Claim,
@@ -17,12 +17,14 @@ from backend.models import (
     NewDecision,
     NewFailure,
     NewPayment,
+    NewPayout,
     NewRun,
     NewSignOff,
     NewStart,
     NewStep,
     NewSummary,
     NewTodos,
+    Payout,
     Policy,
     Run,
     Section,
@@ -107,6 +109,14 @@ def add_step(claim_id: str, step: NewStep) -> None:
     """Add a step to the record of the agent's work on a claim."""
     with transaction() as db:
         claims.add_step(db, claim_id, step)
+
+
+@app.post("/api/claims/{claim_id}/payout", operation_id="work_out_payout")
+def work_out_payout(claim_id: str, covered: NewPayout) -> Payout:
+    """Work out the payout on a claim from the lines that the policy covers."""
+    with connect() as db:
+        policy = records.get_policy(db, claim_id)
+        return payout.work_out(policy, covered, claims.approval_limit(db))
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="decide_claim")

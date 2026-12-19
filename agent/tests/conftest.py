@@ -10,6 +10,8 @@ from agent import api, main
 from backend.main import app
 from backend.seed import seed
 
+OUTSIDE = ("DATABASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")
+
 
 class StubModel(BaseChatModel):
     """A chat model that gives scripted replies, or errors, in place of a real one."""
@@ -35,6 +37,8 @@ class StubModel(BaseChatModel):
 @pytest.fixture(autouse=True)
 def backend(tmp_path, monkeypatch):
     """Point the agent at a backend with its own database, and don't wait to retry."""
+    for name in OUTSIDE:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
     seed()
     monkeypatch.setattr(api, "client", lambda: TestClient(app))

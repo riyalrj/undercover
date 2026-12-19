@@ -1,6 +1,7 @@
 """The queue agent, which plans a run and hands each claim to a claim agent."""
 
 import json
+from contextvars import Context
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
@@ -128,7 +129,8 @@ def queue_tools(run: Run) -> list[BaseTool]:
         if claim_id not in run.taken and len(run.taken) >= run.max_claims:
             return f"This run works up to {run.max_claims} claims. Leave {claim_id}."
         run.taken.add(claim_id)
-        report = main.work(claim_id)
+        # A context of its own makes the claim's trace separate from this run.
+        report = Context().run(main.work, claim_id)
         print(report, flush=True)
         return report
 

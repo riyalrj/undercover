@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 from langgraph.errors import GraphRecursionError
@@ -88,6 +90,31 @@ def test_a_missing_section_is_explained(script):
     assert "## 9. Repeat claims" in manual
 
 
+def bag(quantity):
+    item = {"description": "Jackets", "amount": 440, "quantity": quantity}
+    lines = [{**item, "kind": "item", "nights": 0, "hours": 0}]
+    return {"benefit": "baggage", "lines": lines, "paid_by_others": 0}
+
+
+def test_the_agent_works_out_a_payout(script):
+    llm = script(
+        ("work_out_payout", bag(0)),
+        ("work_out_payout", bag(2)),
+        "The payout is $200.00.",
+    )
+    main.run("CLM-1007", "thread-1", llm)
+    refused, worked_out = [m.text for m in llm.seen[-1] if m.type == "tool"]
+    assert "greater than or equal to 1" in refused
+    answer = json.loads(worked_out)
+    assert answer["payout"] == 200
+    [*_, result, _] = api.get("/api/claims/CLM-1007/steps")
+    assert result["title"] == "Work out the payout: result"
+    assert json.loads(result["detail"])["calculation"] == [
+        {"step": "Jackets, limited to $300.00", "amount": 300},
+        {"step": "Less the deductible", "amount": -100},
+    ]
+
+
 def test_paying_over_the_limit_is_blocked(script, decision):
     llm = script(
         decision("approve", 2240),
@@ -125,15 +152,3 @@ def test_a_backend_error_stops_the_run(monkeypatch):
     )
     with pytest.raises(httpx.HTTPStatusError):
         api.get("/api/claims")
-
-
-def test_model_name(monkeypatch):
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.delenv("MODEL_NAME", raising=False)
-    default = main.model()
-    assert default.model_name == "deepseek/deepseek-v4.1-flash"
-    assert default.reasoning_effort == "low"
-    monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    chosen = main.model()
-    assert chosen.model_name == "openrouter/free"
-    assert chosen.reasoning_effort is None

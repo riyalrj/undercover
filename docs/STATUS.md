@@ -1,9 +1,9 @@
 # Status
 
-The pilot in `docs/PLAN.md` is built, and so is the agent's harness in `docs/PLAN_HARNESS.md`. It is tested with stub models. Runs with a real model are still to do: the day's 50 free requests were used up during the build, and the default model needs credit on the OpenRouter account.
+The pilot in `docs/PLAN.md` is built, and so is the agent's harness in `docs/PLAN_HARNESS.md`. The durable state in `docs/PLAN_DURABLE.md` is under way, with phase 1 of 6 done. Everything is tested with stub models. Runs with a real model are still to do: the day's 50 free requests were used up during the build, and the default model needs credit on the OpenRouter account.
 
-- `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them, to look up the policy wording and the claims manual by section, and to start, decide, pay and sign off a claim. It also keeps the agent's runs, each with its to-do list and summary. A payout over $1,000 can't be paid until a handler signs off
-- `agent/`: the UnderCover Agent, in two parts. The queue agent plans a run as a to-do list, hands over one claim at a time and writes a summary. Before it finishes, code checks that it hasn't missed a claim. A claim agent works one claim from a clean start: it reads the claim, looks up the sections it needs, decides the claim, pays it if it can and reports each step. A claim that fails goes back in the queue, and one that fails twice is left for a handler. Its instructions are in `backend/instructions/`
+- `backend/`: the claims, policies, customers and handlers in SQLite, with the API to read them, to look up the policy wording and the claims manual by section, to work out a payout with our payout rules, and to start, decide, pay and sign off a claim. It also keeps the agent's runs, each with its to-do list and summary. A payout over $1,000 can't be paid until a handler signs off
+- `agent/`: the UnderCover Agent, in two parts. The queue agent plans a run as a to-do list, hands over one claim at a time and writes a summary. Before it finishes, code checks that it hasn't missed a claim. A claim agent works one claim from a clean start: it reads the claim, looks up the sections it needs, works out the payout with our rules, decides the claim, pays it if it can and reports each step. A claim that fails goes back in the queue, and one that fails twice is left for a handler. Its instructions are in `backend/instructions/`. Each claim's work is traced in Langfuse
 - `dashboard/`: the queue, with the agent's to-do list and where each claim stands; a page for each claim, with its evidence, the decision, the agent's steps as they happen and the sign-off; and the agent's instructions for both jobs, read only
 - `e2e/`: tests of the whole app, which run beside it on their own ports and database
 
@@ -18,6 +18,6 @@ The pilot in `docs/PLAN.md` is built, and so is the agent's harness in `docs/PLA
 | `uv run -m backend.seed` | Resets the queue to 25 waiting claims |
 | `npm run check` | Runs every check |
 
-The agent needs the backend running and `OPENROUTER_API_KEY` in `.env`. It uses `deepseek/deepseek-v4.1-flash`, or the model in `MODEL_NAME`, such as `openrouter/free`.
+The agent needs the backend running and `OPENROUTER_API_KEY` in `.env`. It uses `deepseek/deepseek-v4.1-flash`, or the model in `MODEL_NAME`, such as `openrouter/free`. With Langfuse's keys in `.env`, each claim is a session in Langfuse, named after the claim and its thread.
 
 The database is `undercover.db` at the repo root, made the first time the backend starts. The API is described at http://127.0.0.1:8000/docs.

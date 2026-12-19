@@ -16,6 +16,18 @@ Status = Literal[
 Decision = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]
 TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+Benefit = Literal[
+    "trip_cancellation",
+    "trip_interruption",
+    "trip_delay",
+    "baggage_delay",
+    "baggage",
+    "passport",
+    "emergency_medical",
+]
+LineKind = Literal[
+    "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+]
 
 
 class ClaimSummary(BaseModel):
@@ -258,6 +270,40 @@ class NewDecision(BaseModel):
         if (self.decision == "approve") != (self.payout > 0):
             raise ValueError("An approval needs a payout above 0. Others need 0.")
         return self
+
+
+class PayoutLine(BaseModel):
+    """One covered item or expense, with the total claimed for it before any limits."""
+
+    description: Text
+    kind: LineKind
+    amount: Amount
+    quantity: Annotated[int, Field(ge=1)]
+    nights: Annotated[int, Field(ge=0)]
+    hours: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class NewPayout(BaseModel):
+    """What an approved claim covers, and what others have paid for the same loss."""
+
+    benefit: Benefit
+    lines: Annotated[list[PayoutLine], Field(min_length=1)]
+    paid_by_others: Amount
+
+
+class PayoutStep(BaseModel):
+    """One line of the calculation."""
+
+    step: str
+    amount: float
+
+
+class Payout(BaseModel):
+    """A payout, with the calculation behind it and whether it needs a sign-off."""
+
+    calculation: list[PayoutStep]
+    payout: float
+    needs_sign_off: bool
 
 
 class NewPayment(BaseModel):

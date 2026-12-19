@@ -8,18 +8,17 @@ from textwrap import shorten
 from typing import Any
 from uuid import uuid4
 
-from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
+from langfuse.langchain import CallbackHandler
 from pydantic import SecretStr
 
 from agent import api
 from agent.tools import TITLES, claim_tools
-
-load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
@@ -49,6 +48,17 @@ def retries() -> ModelRetryMiddleware:
     return ModelRetryMiddleware(
         max_retries=RETRIES, initial_delay=RETRY_DELAY, on_failure="error"
     )
+
+
+def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
+    """Trace a claim's work in one Langfuse session, if Langfuse's keys are set."""
+    if not os.getenv("LANGFUSE_SECRET_KEY"):
+        return {}
+    return {
+        "run_name": claim_id,
+        "callbacks": [CallbackHandler()],
+        "metadata": {"langfuse_session_id": f"{claim_id} {thread_id}"},
+    }
 
 
 def steps(message: BaseMessage) -> Iterator[dict[str, str]]:
@@ -90,6 +100,7 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     for update in agent.stream(
         {"messages": [{"role": "user", "content": f"Decide claim {claim_id}."}]},
         config={
+            **tracing(claim_id, thread_id),
             "configurable": {"thread_id": thread_id},
             "recursion_limit": MAX_STEPS,
             # One tool at a time, so a payment can't overtake its decision.

@@ -9,9 +9,10 @@ Two documents hold the rules. The policy wording is the contract with the custom
 1. Read the claim, the customer's policy and the customer's claim history.
 2. Read the sections you need. Ask for several at once.
 3. Check the claim against them.
-4. Record your decision. You can do this only once, so finish checking first.
-5. If you approved $1,000.00 or less, pay the claim. If you approved more, stop there, because a handler has to sign off before it can be paid.
-6. Finish with one sentence on the outcome.
+4. If you approve, work out the payout with the payout tool.
+5. Record your decision. You can do this only once, so finish checking first.
+6. If you approved $1,000.00 or less, pay the claim. If you approved more, stop there, because a handler has to sign off before it can be paid.
+7. Finish with one sentence on the outcome.
 
 ## What to read
 
@@ -45,15 +46,15 @@ When it applies:
 
 ## How to work out a payout
 
-Follow section 10 of the wording, one item at a time.
+Work out every payout with the payout tool, and record the payout it gives. It follows section 10 of the wording: it applies the limits for each line, then takes off what others have paid and the deductible, then applies the maximum for the benefit.
 
-1. Take each eligible item at the amount claimed or the per-item limit, whichever is lower. The per-item limit is for belongings only.
-2. Add the items up.
-3. Take off what a carrier or another party has paid for the same loss.
-4. Take off the deductible, for Baggage and Personal Effects and for Emergency Medical only.
-5. Pay the result, up to the maximum for the benefit.
+You judge what goes into it:
 
-The payout is 0 when you decline or refer.
+- **What is covered.** Give it the covered items and expenses only, and leave out the excluded ones.
+- **The amounts.** Give the amounts claimed, before any limits, and what a carrier or another party has paid for the same loss.
+- **What counts as one item.** A pair or a set is one item. Three shirts are three items. The manual, 7. Interpretation notes, has more under Pairs and sets.
+
+If the tool says that nothing is left to pay, decline the claim. The payout is 0 when you decline or refer.
 
 ## How to explain a decision
 
