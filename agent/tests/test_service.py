@@ -1,8 +1,12 @@
-"""From a handler's sign-off to the payment, through the backend and the service."""
+"""The agent's service, as the backend uses it: starting runs and paying sign-offs."""
 
+from threading import Event
+
+import httpx
 import pytest
+from fastapi.testclient import TestClient
 
-from agent import api
+from agent import api, dispatcher, service
 
 
 def claim(claim_id="CLM-1008"):
@@ -59,3 +63,90 @@ def test_only_a_signed_off_claim_is_picked_up(running_service):
     assert claim() == before
     running_service.post("/claims/CLM-1001/resume")
     assert claim("CLM-1001")["status"] == "waiting"
+
+
+def wait():
+    """Wait for the run that is going to finish."""
+    with service.running:
+        pass
+
+
+def dispatch(agents=2):
+    return api.post("/api/dispatches", {"agents": agents})
+
+
+def latest():
+    return api.get("/api/dispatches/latest")
+
+
+@pytest.mark.usefixtures("running_service")
+def test_a_dispatch_is_started_from_the_backend(team, only):
+    only("CLM-1001", "CLM-1002", "CLM-1003")
+    team()
+    dispatch(agents=2)
+    wait()
+    assert latest()["agents"] == 2
+    assert latest()["status"] == "finished"
+    assert latest()["summary"]["declined"] == 3
+
+
+@pytest.mark.usefixtures("running_service")
+def test_a_second_start_is_refused(team, only, script, decision):
+    only("CLM-1001")
+    started, carry_on = Event(), Event()
+
+    def waits():
+        started.set()
+        carry_on.wait(10)
+        yield from script(decision("decline", 0)).replies
+
+    llm = script()
+    llm.replies = waits()
+    team({"CLM-1001": llm})
+    dispatch()
+    started.wait(10)
+    with pytest.raises(api.Refused, match="already working through a dispatch"):
+        dispatch()
+    carry_on.set()
+    wait()
+    assert latest()["status"] == "finished"
+    dispatch()
+    wait()
+    assert latest()["claims"] == []
+
+
+def test_a_start_outside_the_range_is_refused(running_service):
+    for agents in (0, 26):
+        start = running_service.post("/dispatches", json={"agents": agents})
+        assert start.status_code == 422
+
+
+@pytest.mark.usefixtures("running_service")
+def test_a_dispatch_that_breaks_shows_as_stopped(monkeypatch, caplog):
+    def broken(_):
+        raise ValueError("broken")
+
+    monkeypatch.setattr(dispatcher, "fan_out", broken)
+    dispatch()
+    wait()
+    assert latest()["status"] == "stopped"
+    assert caplog.messages == ["The run was stopped by an error."]
+
+
+def test_a_run_left_open_by_a_crash_is_closed_at_the_start(monkeypatch):
+    settings = {"agents": 3, "model": "m", "reasoning_effort": "none"}
+    api.post("/api/runs/dispatches", settings)
+    assert latest()["status"] == "running"
+    request, tries = api.request, []
+
+    def backend_is_slow_to_start(*args):
+        tries.append(args)
+        if len(tries) < 3:
+            raise httpx.ConnectError("Connection refused")
+        return request(*args)
+
+    monkeypatch.setattr(api, "request", backend_is_slow_to_start)
+    monkeypatch.setattr(service.time, "sleep", lambda _: None)
+    with TestClient(service.app):
+        assert len(tries) == 3
+        assert latest()["status"] == "stopped"

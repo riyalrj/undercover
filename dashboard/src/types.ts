@@ -105,6 +105,15 @@ export interface RunClaim {
   cost: number;
 }
 
+export interface Summary {
+  approved: number;
+  declined: number;
+  referred: number;
+  awaiting_sign_off: { claim_id: string; payout: number }[];
+  needs_handler: string[];
+  in_progress: string[];
+}
+
 export interface Dispatch {
   run_id: number;
   status: RunStatus;
@@ -116,6 +125,7 @@ export interface Dispatch {
   seconds: number | null;
   cost: number;
   claims: RunClaim[];
+  summary: Summary | null;
 }
 
 export interface Instructions {

@@ -1,23 +1,79 @@
-"""The agent's service, which picks a claim back up once a handler has signed it off."""
+"""The agent's service: it starts runs, and picks a claim up after a sign-off."""
 
+import logging
 import os
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from threading import Lock, Thread
+from typing import Annotated
 
-from fastapi import BackgroundTasks, FastAPI
+import httpx
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
-from agent import graph, main
+from agent import api, dispatcher, graph, main
+
+logger = logging.getLogger(__name__)
+# Held while a dispatch or an evaluation is going, so that there is only ever one.
+running = Lock()
+
+
+def stop_runs() -> None:
+    """Mark a run that is still open as stopped, as soon as the backend is there."""
+    while True:
+        try:
+            return api.post("/api/runs/stop", {})
+        except httpx.ConnectError:
+            time.sleep(0.5)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Connect to the saved progress now, so that the first sign-off doesn't wait."""
+    """Get ready before the first request, so that a sign-off doesn't wait."""
     if os.getenv("DATABASE_URL"):
         graph.pool()
+    stop_runs()
     yield
+    if running.locked():
+        # Python would wait for every claim in the run. Their progress is saved.
+        os._exit(0)
 
 
 app = FastAPI(title="The UnderCover Agent", lifespan=lifespan)
+
+
+class NewDispatch(BaseModel):
+    """How many claim agents work at once."""
+
+    agents: Annotated[int, Field(ge=1, le=25)]
+
+
+def start(work: Callable[[], None]) -> None:
+    """Start a run in the background, unless one is going."""
+    if not running.acquire(blocking=False):
+        raise HTTPException(
+            409,
+            "The agent is already working through a dispatch or an evaluation."
+            " You can start another when it finishes.",
+        )
+
+    def run() -> None:
+        try:
+            work()
+        except Exception:
+            logger.exception("The run was stopped by an error.")
+        finally:
+            stop_runs()  # A run that finished stays as it is.
+            running.release()
+
+    Thread(target=run, daemon=True).start()
+
+
+@app.post("/dispatches", operation_id="start_dispatch", status_code=202)
+def start_dispatch(new: NewDispatch) -> None:
+    """Start a dispatch over the queue."""
+    start(lambda: dispatcher.dispatch(new.agents))
 
 
 def resume(claim_id: str) -> None:

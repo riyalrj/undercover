@@ -78,6 +78,7 @@ export const DISPATCH: Dispatch = {
     },
     { ...UNTOUCHED, claim_id: "CLM-1003", summary: "Strike in Rome" },
   ],
+  summary: null,
 };
 
 export const CLAIM: Claim = {

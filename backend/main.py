@@ -29,6 +29,7 @@ from backend.models import (
     Policy,
     RunClaim,
     Section,
+    StartDispatch,
     Step,
 )
 from backend.seed import seed
@@ -171,6 +172,12 @@ def get_instructions() -> Instructions:
     return Instructions(claim=text + documents.contents())
 
 
+@app.post("/api/dispatches", operation_id="start_dispatch", status_code=202)
+def start_dispatch(dispatch: StartDispatch) -> None:
+    """Ask the agent to work every claim in progress and every waiting one."""
+    agent_service.start_dispatch(dispatch.agents)
+
+
 @app.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
 def get_latest_dispatch() -> Dispatch | None:
     """Get the dispatch that started last, or nothing if there hasn't been one."""
@@ -190,6 +197,13 @@ def list_run_claims(run_id: int) -> list[RunClaim]:
     """List the claims in a run, in the order to work them."""
     with connect() as db:
         return runs.list_claims(db, run_id)
+
+
+@app.post("/api/runs/stop", operation_id="stop_runs")
+def stop_runs() -> None:
+    """Mark a run that is still open as stopped, as the agent's service isn't on it."""
+    with connect() as db:
+        runs.stop(db)
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")

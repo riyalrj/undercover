@@ -241,7 +241,7 @@ def test_a_sign_off_stands_when_the_agent_cannot_be_reached(client, agent, caplo
     assert response.status_code == 200
     assert claim(client) == response.json()
     assert caplog.messages == [
-        "CLM-1008 waits for the agent's next run. Nobody is listening."
+        "CLM-1008 waits for the next dispatch. Nobody is listening."
     ]
 
 

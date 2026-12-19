@@ -247,6 +247,60 @@ main {
   gap: 1rem;
 }
 
+.run header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.start label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.start input {
+  width: 5rem;
+}
+
+/* A long reason goes under the form without making it wider. */
+.start .problem {
+  flex-basis: 100%;
+  contain: inline-size;
+}
+
+.left {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.left > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.left dt {
+  min-width: 13rem;
+}
+
+.left dd {
+  margin: 0;
+}
+
+.left .mark {
+  animation: none;
+}
+
 .run-claims {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
@@ -473,6 +527,7 @@ blockquote {
 }
 
 select,
+input,
 button {
   min-height: 2.75rem;
   padding: 0 1rem;
@@ -495,6 +550,17 @@ button {
 
 button:hover {
   background: color-mix(in srgb, var(--sea-green), white 25%);
+}
+
+button:disabled {
+  background: var(--tint);
+  color: var(--muted);
+  cursor: default;
+}
+
+input {
+  background: var(--tint);
+  color: var(--ink);
 }
 
 .columns {

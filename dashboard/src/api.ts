@@ -17,11 +17,19 @@ const OFFLINE =
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`/api${path}`, init).catch(() => null);
-  if (!response || response.status >= 500) throw new Error(OFFLINE);
-  const body: unknown = await response.json();
-  if (!response.ok) throw new Error((body as { detail: string }).detail);
-  return body;
+  if (response?.ok) return response.json();
+  const problem = (await response?.json().catch(() => null)) as {
+    detail: string;
+  } | null;
+  throw new Error(problem?.detail ?? OFFLINE);
 }
+
+const post = (path: string, body: object) =>
+  request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 export const listClaims = () => request("/claims") as Promise<ClaimSummary[]>;
 export const getClaim = (claimId: string) =>
@@ -41,11 +49,11 @@ export const getInstructions = () =>
   request("/instructions") as Promise<Instructions>;
 
 export const signOff = (claimId: string, handlerId: string) =>
-  request(`/claims/${claimId}/sign-off`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ handler_id: handlerId }),
+  post(`/claims/${claimId}/sign-off`, {
+    handler_id: handlerId,
   }) as Promise<Claim>;
+export const startDispatch = (agents: number) =>
+  post("/dispatches", { agents });
 
 interface Loaded<T> {
   data: T | null;

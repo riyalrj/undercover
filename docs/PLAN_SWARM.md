@@ -183,20 +183,20 @@ With stub models, as tests:
 
 As tests:
 
-- [ ] Starting a dispatch passes N to the service. 0 and 26 are refused
+- [x] Starting a dispatch passes N to the service. 0 and 26 are refused
 - [ ] A second start is refused while a dispatch is running, with a sentence that the page shows. So is a dispatch during an evaluation, and an evaluation during a dispatch
-- [ ] With the service unreachable, the start says that the agent's service isn't running
-- [ ] A dispatch left open by a service that died shows as stopped once the service starts again
-- [ ] The summary is right for a dispatch with a claim in each state, worked out from the records alone. After a sign-off, that payout is no longer listed as waiting
-- [ ] The dispatch's cost and time include a failed try, and leave out work done on the same claim outside the dispatch
-- [ ] Component tests cover the form, a dispatch that is running, finished and stopped, and a refused start
-- [ ] An end-to-end test starts a dispatch in the browser and sees the stand-in receive N. It then plays the claims through the API, and the panel follows them to the summary
+- [x] With the service unreachable, the start says that the agent's service isn't running
+- [x] A dispatch left open by a service that died shows as stopped once the service starts again
+- [x] The summary is right for a dispatch with a claim in each state, worked out from the records alone. After a sign-off, that payout is no longer listed as waiting
+- [x] The dispatch's cost and time include a failed try, and leave out work done on the same claim outside the dispatch
+- [x] Component tests cover the form, a dispatch that is running, finished and stopped, and a refused start
+- [x] An end-to-end test starts a dispatch in the browser and sees the stand-in receive N. It then plays the claims through the API, and the panel follows them to the summary
 
 And in the running app on Supabase, with scripted replies:
 
-- [ ] A dispatch started in the browser works all 25 claims, and the panel keeps up with no refresh
-- [ ] Screenshots of the queue page in light and dark, and on a narrow screen, follow `docs/BRAND.md`, and the console has no errors
-- [ ] `npm run check` passes
+- [x] A dispatch started in the browser works all 25 claims, and the panel keeps up with no refresh
+- [x] Screenshots of the queue page in light and dark, and on a narrow screen, follow `docs/BRAND.md`, and the console has no errors
+- [x] `npm run check` passes
 
 ## Phase 4: Evaluations
 

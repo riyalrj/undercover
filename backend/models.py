@@ -215,6 +215,24 @@ class RunClaim(BaseModel):
     cost: Spent
 
 
+class HeldPayout(BaseModel):
+    """A payout that is waiting for a sign-off."""
+
+    claim_id: str
+    payout: float
+
+
+class Summary(BaseModel):
+    """How a run's claims stand now that it is over."""
+
+    approved: int
+    declined: int
+    referred: int
+    awaiting_sign_off: list[HeldPayout]
+    needs_handler: list[str]
+    in_progress: list[str]
+
+
 class Dispatch(BaseModel):
     """A dispatch, with its claims, its model cost and how long it took."""
 
@@ -228,6 +246,7 @@ class Dispatch(BaseModel):
     seconds: float | None
     cost: float
     claims: list[RunClaim]
+    summary: Summary | None
 
 
 class NewRun(BaseModel):
@@ -236,10 +255,15 @@ class NewRun(BaseModel):
     run_id: int
 
 
-class NewDispatch(BaseModel):
-    """How many claim agents work at once, and the model they use."""
+class StartDispatch(BaseModel):
+    """How many claim agents work at once."""
 
     agents: Agents
+
+
+class NewDispatch(StartDispatch):
+    """The settings of a dispatch that is starting."""
+
     model: Text
     reasoning_effort: Text
 

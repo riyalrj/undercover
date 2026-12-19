@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -18,14 +20,17 @@ class AgentService:
 
     def __init__(self):
         self.asked = []
+        self.settings = None
         self.running = True
+        self.reply = httpx.Response(202)
         self.look = lambda: None
 
     def answer(self, request):
         if not self.running:
             raise httpx.ConnectError("Nobody is listening.")
         self.asked.append((request.method, str(request.url), self.look()))
-        return httpx.Response(202)
+        self.settings = json.loads(request.content or "null")
+        return self.reply
 
     def client(self):
         transport = httpx.MockTransport(self.answer)

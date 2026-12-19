@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 
 import httpx
 import pytest
@@ -97,7 +98,8 @@ def stop_the_service(monkeypatch):
 def running_service(monkeypatch):
     """Answer the backend's calls with the agent's real service."""
     client = TestClient(service.app)
-    monkeypatch.setattr(agent_service, "client", lambda: TestClient(service.app))
+    # The service stays up between requests, so a request doesn't start or stop it.
+    monkeypatch.setattr(agent_service, "client", lambda: nullcontext(client))
     return client
 
 

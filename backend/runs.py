@@ -8,18 +8,11 @@ from sqlalchemy import Connection, func, insert, select, update
 
 from backend.claims import now
 from backend.database import claims, run_claims, runs, work
-from backend.models import Dispatch, NewDispatch, RunClaim
-
-
-def stop(db: Connection) -> None:
-    """Mark any run that is still open as stopped. Only one runs at a time."""
-    left = runs.c.status == "running"
-    db.execute(update(runs).where(left).values(status="stopped"))
+from backend.models import Dispatch, HeldPayout, NewDispatch, RunClaim, Summary
 
 
 def record(db: Connection, claim_ids: list[str], **settings: Any) -> int:
     """Start the record of a run over these claims, and return its id."""
-    stop(db)
     new = insert(runs).values(started_at=now(), **settings).returning(runs.c.run_id)
     run_id = db.execute(new).scalar_one()
     if claim_ids:
@@ -77,6 +70,12 @@ def finish(db: Connection, run_id: int) -> None:
         raise HTTPException(404, f"There is no run {run_id}.")
 
 
+def stop(db: Connection) -> None:
+    """Mark any run that is still open as stopped."""
+    left = runs.c.status == "running"
+    db.execute(update(runs).where(left).values(status="stopped"))
+
+
 def length(run: dict[str, Any]) -> float | None:
     """Return how long a finished run took, in seconds."""
     if not run["finished_at"]:
@@ -87,6 +86,29 @@ def length(run: dict[str, Any]) -> float | None:
     return (finished - started).total_seconds()
 
 
+def summarize(worked: list[RunClaim]) -> Summary:
+    """Sum up how a run's claims stand."""
+
+    def decided(decision: str) -> int:
+        return sum(claim.decision == decision for claim in worked)
+
+    def left(status: str) -> list[str]:
+        return [claim.claim_id for claim in worked if claim.status == status]
+
+    return Summary(
+        approved=decided("approve"),
+        declined=decided("decline"),
+        referred=decided("refer"),
+        awaiting_sign_off=[
+            HeldPayout(claim_id=claim.claim_id, payout=claim.payout or 0)
+            for claim in worked
+            if claim.status == "awaiting_sign_off"
+        ],
+        needs_handler=left("needs_handler"),
+        in_progress=left("in_progress"),
+    )
+
+
 def latest_dispatch(db: Connection) -> Dispatch | None:
     """Return the dispatch that started last, if there has been one."""
     query = select(runs).order_by(runs.c.run_id.desc()).limit(1)
@@ -95,5 +117,10 @@ def latest_dispatch(db: Connection) -> Dispatch | None:
         return None
     run = dict(row)
     worked = list_claims(db, run["run_id"])
-    cost = sum(claim.cost for claim in worked)
-    return Dispatch(**run, claims=worked, cost=cost, seconds=length(run))
+    return Dispatch(
+        **run,
+        claims=worked,
+        cost=sum(claim.cost for claim in worked),
+        seconds=length(run),
+        summary=None if run["status"] == "running" else summarize(worked),
+    )

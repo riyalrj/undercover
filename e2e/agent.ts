@@ -16,7 +16,21 @@ export function agent(request: APIRequestContext, claimId: string) {
       }),
     pay: (amount: number) => post("payment", { amount }),
     fail: (reason: string) => post("failure", { reason }),
+    spend: (run_id: number, cost: number) =>
+      post("work", {
+        run_id,
+        cost,
+        seconds: 12,
+        input_tokens: 900,
+        output_tokens: 50,
+      }),
   };
+}
+
+/** List what the backend has asked the agent's service to do. */
+export async function asked(request: APIRequestContext) {
+  const response = await request.get("http://127.0.0.1:8003/asked");
+  return (await response.json()) as string[];
 }
 
 export function queueRow(page: Page, claimId: string) {

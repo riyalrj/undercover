@@ -36,6 +36,8 @@ ROOT = Path(__file__).parent.parent
 SCHEMA = "undercover"
 # Supabase's free plan allows 15 at once, across every process.
 MAX_CONNECTIONS = 4
+# With many claims at once, a request waits its turn for the database.
+PATIENCE_SECONDS = 60
 # A connection left idle for this long may have been closed at the other end.
 IDLE_SECONDS = 30
 
@@ -143,13 +145,13 @@ def check_idle_connections(engine: Engine) -> None:
 def engine_for(url: URL) -> Engine:
     """Return the engine for a database, with its connections kept open on Supabase."""
     if url.get_backend_name() == "sqlite":
-        return create_engine(url, poolclass=NullPool)
+        patience = {"timeout": PATIENCE_SECONDS}
+        return create_engine(url, poolclass=NullPool, connect_args=patience)
     engine = create_engine(
         url,
         pool_size=MAX_CONNECTIONS,
         max_overflow=0,
-        # With many claims at once, a request waits its turn.
-        pool_timeout=60,
+        pool_timeout=PATIENCE_SECONDS,
         # Preparing a statement costs a trip, and a reseed would make it out of date.
         connect_args={
             "options": f"-c search_path={SCHEMA}",

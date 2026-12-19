@@ -23,6 +23,26 @@ export function money(amount: number) {
   return dollars.format(amount);
 }
 
+const modelCost = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 4,
+});
+
+/** Write what a model cost, which can be a fraction of a cent. */
+export function cost(amount: number) {
+  return modelCost.format(amount);
+}
+
+/** Write a number of seconds such as 94.6 as "1 min 35 s". */
+export function duration(seconds: number) {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  return minutes > 0
+    ? `${String(minutes)} min ${String(whole % 60)} s`
+    : `${String(whole)} s`;
+}
+
 /** Write a date such as 2026-06-24 as "June 24, 2026". */
 export function day(date: string) {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
