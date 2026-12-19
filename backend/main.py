@@ -93,8 +93,7 @@ def list_handlers() -> list[Handler]:
 def start_claim(claim_id: str, start: NewStart) -> Claim:
     """Start work on a claim that is waiting or was left for a handler."""
     with transaction() as db:
-        claims.start(db, claim_id, start.thread_id)
-        return records.get_claim(db, claim_id)
+        return claims.start(db, claim_id, start.thread_id)
 
 
 @app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
@@ -107,7 +106,7 @@ def list_steps(claim_id: str) -> list[Step]:
 @app.post("/api/claims/{claim_id}/steps", operation_id="add_step", status_code=201)
 def add_step(claim_id: str, step: NewStep) -> None:
     """Add a step to the record of the agent's work on a claim."""
-    with transaction() as db:
+    with connect() as db:
         claims.add_step(db, claim_id, step)
 
 
@@ -116,39 +115,35 @@ def work_out_payout(claim_id: str, covered: NewPayout) -> Payout:
     """Work out the payout on a claim from the lines that the policy covers."""
     with connect() as db:
         policy = records.get_policy(db, claim_id)
-        return payout.work_out(policy, covered, claims.approval_limit(db))
+        return payout.work_out(policy, covered, records.approval_limit(db))
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="decide_claim")
 def decide_claim(claim_id: str, decision: NewDecision) -> Claim:
     """Approve, decline or refer a claim in progress."""
     with transaction() as db:
-        claims.decide(db, claim_id, decision)
-        return records.get_claim(db, claim_id)
+        return claims.decide(db, claim_id, decision)
 
 
 @app.post("/api/claims/{claim_id}/failure", operation_id="fail_claim")
 def fail_claim(claim_id: str, failure: NewFailure) -> Claim:
     """Put a claim that failed back in the queue, or leave it for a handler."""
     with transaction() as db:
-        claims.fail(db, claim_id, failure.reason)
-        return records.get_claim(db, claim_id)
+        return claims.fail(db, claim_id, failure.reason)
 
 
 @app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
 def pay_claim(claim_id: str, payment: NewPayment) -> Claim:
     """Pay an approved claim its payout, unless it is waiting for sign-off."""
     with transaction() as db:
-        claims.pay(db, claim_id, payment.amount)
-        return records.get_claim(db, claim_id)
+        return claims.pay(db, claim_id, payment.amount)
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(claim_id: str, sign_off: NewSignOff) -> Claim:
     """Sign off a payout over the limit and pay it."""
     with transaction() as db:
-        claims.sign_off(db, claim_id, sign_off.handler_id)
-        return records.get_claim(db, claim_id)
+        return claims.sign_off(db, claim_id, sign_off.handler_id)
 
 
 @app.get("/api/documents/{document}/sections/{number}", operation_id="get_section")
@@ -170,7 +165,7 @@ def get_instructions() -> Instructions:
 @app.post("/api/runs", operation_id="start_run", status_code=201)
 def start_run(run: NewRun) -> Run:
     """Start a run of the agent over the queue."""
-    with transaction() as db:
+    with connect() as db:
         return runs.start(db, run.max_claims)
 
 
@@ -184,12 +179,12 @@ def get_latest_run() -> Run | None:
 @app.put("/api/runs/{run_id}/todos", operation_id="write_todos")
 def write_todos(run_id: int, todos: NewTodos) -> Run:
     """Replace a run's to-do list."""
-    with transaction() as db:
+    with connect() as db:
         return runs.write_todos(db, run_id, todos.todos)
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
 def finish_run(run_id: int, summary: NewSummary) -> Run:
     """Finish a run with its summary for the handlers."""
-    with transaction() as db:
+    with connect() as db:
         return runs.finish(db, run_id, summary.summary)

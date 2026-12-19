@@ -1,8 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from sqlalchemy import update
 
-from backend.database import transaction
+from backend.database import records, transaction
 
 URL = "/api/claims/CLM-1008"
 
@@ -179,12 +180,11 @@ def test_sign_off_needs_a_handler_with_authority(client):
     start(client)
     decide(client, "approve", 2240)
     assert sign_off(client, "HND-99").status_code == 404
+    trainee = {"name": "Priya Raman", "can_approve_over_limit": False}
     with transaction() as db:
-        db.execute("""
-            UPDATE records
-            SET record = json_set(record, '$.can_approve_over_limit', json('false'))
-            WHERE id = 'HND-03'
-        """)
+        db.execute(
+            update(records).where(records.c.id == "HND-03").values(record=trainee)
+        )
     assert_refused(sign_off(client, "HND-03"), "Priya Raman can't sign off")
     assert claim(client)["status"] == "awaiting_sign_off"
     assert claim(client)["payment"] is None

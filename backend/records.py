@@ -1,11 +1,11 @@
 """Read the claims and the records behind them."""
 
-import json
-import sqlite3
 from typing import Any
 
 from fastapi import HTTPException
+from sqlalchemy import Connection, select
 
+from backend.database import claims, records, settings
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -17,50 +17,37 @@ from backend.models import (
     SignOff,
 )
 
+# A claim's columns, with the name of the handler who signed it off.
+CLAIM = (
+    *claims.c,
+    select(records.c.record["name"].as_string())
+    .where(records.c.kind == "handler", records.c.id == claims.c.signed_off_by)
+    .scalar_subquery()
+    .label("handler_name"),
+)
 
-def claim_row(db: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
-    """Return a claim as filed, with where it stands, or a 404 if there isn't one."""
-    row = db.execute("SELECT * FROM claims WHERE claim_id = ?", (claim_id,)).fetchone()
+
+def claim_row(db: Connection, claim_id: str, *, lock: bool = False) -> dict[str, Any]:
+    """Return a claim as filed, with where it stands, or a 404 if there isn't one.
+
+    A locked claim can't be changed by another request until this one has finished.
+    """
+    query = select(*CLAIM).where(claims.c.claim_id == claim_id)
+    if lock:
+        query = query.with_for_update(of=claims)
+    row = db.execute(query).mappings().one_or_none()
     if row is None:
         raise HTTPException(404, f"There is no claim {claim_id}.")
-    return {**json.loads(row["filed"]), **dict(row)}
+    return {**row["filed"], **row}
 
 
-def record(db: sqlite3.Connection, kind: str, record_id: str) -> dict[str, Any]:
-    """Return one of the business's records, or a 404 if there isn't one."""
-    row = db.execute(
-        "SELECT record FROM records WHERE kind = ? AND id = ?", (kind, record_id)
-    ).fetchone()
-    if row is None:
-        raise HTTPException(404, f"There is no {kind} {record_id}.")
-    return json.loads(row["record"])
-
-
-def list_claims(db: sqlite3.Connection) -> list[ClaimSummary]:
-    """Return every claim in queue order."""
-    rows = db.execute("""
-        SELECT claims.*, records.record ->> 'name' AS customer_name
-        FROM claims
-        JOIN records ON kind = 'customer' AND id = claims.filed ->> 'customer_id'
-        ORDER BY claim_id
-    """)
-    return [
-        ClaimSummary.model_validate({**json.loads(row["filed"]), **dict(row)})
-        for row in rows
-    ]
-
-
-def get_claim(db: sqlite3.Connection, claim_id: str) -> Claim:
-    """Return a claim in full, with its decision, sign-off and payment."""
-    claim = claim_row(db, claim_id)
+def to_claim(claim: dict[str, Any]) -> Claim:
+    """Build a claim from its row, with its decision, sign-off and payment."""
     outcome = sign_off = payment = None
     if claim["decided_at"]:
         outcome = Outcome.model_validate(claim)
     if claim["signed_off_at"]:
-        handler = record(db, "handler", claim["signed_off_by"])
-        sign_off = SignOff(
-            handler_name=handler["name"], signed_off_at=claim["signed_off_at"]
-        )
+        sign_off = SignOff.model_validate(claim)
     if claim["paid_at"]:
         payment = Payment(amount=claim["paid_amount"], paid_at=claim["paid_at"])
     return Claim.model_validate(
@@ -68,7 +55,40 @@ def get_claim(db: sqlite3.Connection, claim_id: str) -> Claim:
     )
 
 
-def get_policy(db: sqlite3.Connection, claim_id: str) -> Policy:
+def record(db: Connection, kind: str, record_id: str) -> dict[str, Any]:
+    """Return one of the business's records, or a 404 if there isn't one."""
+    found = db.execute(
+        select(records.c.record).where(
+            records.c.kind == kind, records.c.id == record_id
+        )
+    ).scalar_one_or_none()
+    if found is None:
+        raise HTTPException(404, f"There is no {kind} {record_id}.")
+    return found
+
+
+def approval_limit(db: Connection) -> float:
+    """Return the largest payout that needs no sign-off."""
+    return db.execute(select(settings.c.payout_approval_limit)).scalar_one()
+
+
+def list_claims(db: Connection) -> list[ClaimSummary]:
+    """Return every claim in queue order."""
+    customer_id = claims.c.filed["customer_id"].as_string()
+    rows = db.execute(
+        select(claims, records.c.record["name"].as_string().label("customer_name"))
+        .join(records, (records.c.kind == "customer") & (records.c.id == customer_id))
+        .order_by(claims.c.claim_id)
+    ).mappings()
+    return [ClaimSummary.model_validate({**row["filed"], **row}) for row in rows]
+
+
+def get_claim(db: Connection, claim_id: str) -> Claim:
+    """Return a claim in full, with its decision, sign-off and payment."""
+    return to_claim(claim_row(db, claim_id))
+
+
+def get_policy(db: Connection, claim_id: str) -> Policy:
     """Return the policy a claim is made on."""
     policy = record(db, "policy", claim_row(db, claim_id)["policy_id"])
     return Policy.model_validate(
@@ -80,13 +100,17 @@ def get_policy(db: sqlite3.Connection, claim_id: str) -> Policy:
     )
 
 
-def get_customer(db: sqlite3.Connection, claim_id: str) -> Customer:
+def get_customer(db: Connection, claim_id: str) -> Customer:
     """Return the customer who made a claim."""
     customer = record(db, "customer", claim_row(db, claim_id)["customer_id"])
     return Customer.model_validate(customer)
 
 
-def list_handlers(db: sqlite3.Connection) -> list[Handler]:
+def list_handlers(db: Connection) -> list[Handler]:
     """Return the claims handlers."""
-    rows = db.execute("SELECT record FROM records WHERE kind = 'handler' ORDER BY id")
-    return [Handler.model_validate_json(row["record"]) for row in rows]
+    rows = db.execute(
+        select(records.c.record)
+        .where(records.c.kind == "handler")
+        .order_by(records.c.id)
+    )
+    return [Handler.model_validate(row) for row in rows.scalars()]

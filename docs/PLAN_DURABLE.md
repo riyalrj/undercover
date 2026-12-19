@@ -136,14 +136,14 @@ Reading the code showed one more thing. **`agent/main.py` loads `.env` as soon a
 
 **Success criteria**
 
-- [ ] The backend's tests pass on SQLite with the rules they check unchanged
-- [ ] Tests show that SQLite is used without `DATABASE_URL`, and that with it the connection uses the `undercover` schema and at most 4 connections
-- [ ] `npm run seed` reports 25 waiting claims and works while the backend is running. Through the Supabase MCP server, the claims are in `undercover` and nothing is in `public`
-- [ ] With `npm run dev`, the queue and a claim page load from Supabase
-- [ ] Eight payments sent at once to a backend on Supabase record one payment. SQLite can't show this, so it is checked on the real database
-- [ ] The tables can't be read through Supabase's public web API with its publishable key
-- [ ] Running the tests with `DATABASE_URL` set in the terminal leaves Supabase unchanged
-- [ ] `npm run check:python` passes
+- [x] The backend's tests pass on SQLite with the rules they check unchanged
+- [x] Tests show that SQLite is used without `DATABASE_URL`, and that with it the connection uses the `undercover` schema and at most 4 connections
+- [x] `npm run seed` reports 25 waiting claims and works while the backend is running. Through the Supabase MCP server, the claims are in `undercover` and nothing is in `public`
+- [x] With `npm run dev`, the queue and a claim page load from Supabase
+- [x] Eight payments sent at once to a backend on Supabase record one payment. SQLite can't show this, so it is checked on the real database
+- [x] The tables can't be read through Supabase's public web API with its publishable key
+- [x] Running the tests with `DATABASE_URL` set in the terminal leaves Supabase unchanged
+- [x] `npm run check:python` passes
 
 ## Phase 3: The claim agent as a graph
 
