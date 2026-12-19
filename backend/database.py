@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     URL,
+    Boolean,
     Column,
     Connection,
     Engine,
@@ -60,6 +61,25 @@ claims = Table(
     Column("signed_off_at", String),
     Column("paid_amount", Float),
     Column("paid_at", String),
+    # For an evaluation's copy of a claim: the evaluation, and the claim it copies.
+    Column("evaluation_id", Integer),
+    Column("copy_of", String),
+)
+held_out_claims = Table(
+    "held_out_claims",
+    tables,
+    Column("claim_id", String, primary_key=True),
+    Column("filed", JSON, nullable=False),
+)
+# The handlers' own decisions, which score an evaluation. No claim operation reads them.
+answers = Table(
+    "answers",
+    tables,
+    Column("claim_set", String, primary_key=True),
+    Column("claim_id", String, primary_key=True),
+    Column("tiny", Boolean, nullable=False),
+    Column("decision", String, nullable=False),
+    Column("payout", Float, nullable=False),
 )
 steps = Table(
     "steps",
@@ -87,6 +107,9 @@ runs = Table(
     tables,
     Column("run_id", Integer, primary_key=True),
     Column("status", String, nullable=False, server_default="running"),
+    # The labelled set, for an evaluation. A dispatch has none.
+    Column("claim_set", String),
+    Column("tiny", Boolean),
     Column("agents", Integer, nullable=False),
     Column("model", String, nullable=False),
     Column("reasoning_effort", String, nullable=False),

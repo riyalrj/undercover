@@ -85,7 +85,9 @@ def reading_tools(url: str) -> list[BaseTool]:
     @tool
     def read_claim() -> str:
         """Read the customer's story, the items claimed and the documents."""
-        return json.dumps(api.get(url))
+        claim = api.get(url)
+        del claim["copy_of"]  # The agent works an evaluation's copy like any claim.
+        return json.dumps(claim)
 
     @tool
     def read_policy() -> str:

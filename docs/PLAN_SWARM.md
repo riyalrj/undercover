@@ -141,7 +141,7 @@ The claims end up queueing for the backend's 4 connections. Sending the steps to
 - [x] A claim killed partway keeps the cost and time up to its last model call
 - [x] The claim page shows the same steps as before, in the same order
 - [x] On Supabase with scripted replies, I count the trips for one claim and report them. The replay above expects about 64, down from 111. Measured: 62, down from 97 for the same claim on the earlier code
-- [ ] `npm run check:python` passes
+- [x] `npm run check:python` passes
 
 ## Phase 2: The dispatcher in place of the queue agent
 
@@ -184,7 +184,7 @@ With stub models, as tests:
 As tests:
 
 - [x] Starting a dispatch passes N to the service. 0 and 26 are refused
-- [ ] A second start is refused while a dispatch is running, with a sentence that the page shows. So is a dispatch during an evaluation, and an evaluation during a dispatch
+- [x] A second start is refused while a dispatch is running, with a sentence that the page shows. So is a dispatch during an evaluation, and an evaluation during a dispatch
 - [x] With the service unreachable, the start says that the agent's service isn't running
 - [x] A dispatch left open by a service that died shows as stopped once the service starts again
 - [x] The summary is right for a dispatch with a claim in each state, worked out from the records alone. After a sign-off, that payout is no longer listed as waiting
@@ -213,15 +213,15 @@ I open `data/evals/` in this phase, as the brief allows, and only so that code c
 
 With stub models, as tests:
 
-- [ ] After an evaluation, the queue, its statuses and the latest dispatch are exactly as before
-- [ ] An evaluation of the tiny held-out claims works the right five, and the original claims have no steps
-- [ ] A copy approved for more than $1,000 counts as finished. Signing it off is refused, and its saved progress is gone, like every other copy's
-- [ ] `get_claim` on a copy, and everything else the agent can read about it, holds nothing from the handlers' decisions. What the agent's tools return gives no sign that it is a copy, apart from its id
-- [ ] Every measure matches one I worked out by hand, for a made-up evaluation with a right approval, a wrong amount, a wrongful decline, a wrongful approval, a needless referral and a claim with no decision
-- [ ] For 1,000 made-up results, the measures match the lab's own functions
-- [ ] An evaluation records its set, N, model and reasoning effort, and for each claim the decision, payout, reason, cost and time
-- [ ] An evaluation that is stopped shows as stopped, and the next dispatch doesn't touch its copies
-- [ ] `npm run check:python` passes
+- [x] After an evaluation, the queue, its statuses and the latest dispatch are exactly as before
+- [x] An evaluation of the tiny held-out claims works the right five, and the original claims have no steps
+- [x] A copy approved for more than $1,000 counts as finished. Signing it off is refused, and its saved progress is gone, like every other copy's
+- [x] `get_claim` on a copy, and everything else the agent can read about it, holds nothing from the handlers' decisions. What the agent's tools return gives no sign that it is a copy, apart from its id
+- [x] Every measure matches one I worked out by hand, for a made-up evaluation with a right approval, a wrong amount, a wrongful decline, a wrongful approval, a needless referral and a claim with no decision
+- [x] For 1,000 made-up results, the measures match the lab's own functions. I checked this once, against the notebook's own cells, so that the tests don't depend on the notebook
+- [x] An evaluation records its set, N, model and reasoning effort, and for each claim the decision, payout, reason, cost and time
+- [x] An evaluation that is stopped shows as stopped, and the next dispatch doesn't touch its copies
+- [x] `npm run check:python` passes
 
 ## Phase 5: The Scoreboard page
 

@@ -5,7 +5,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI
 
-from backend import agent_service, claims, documents, payout, records, runs
+from backend import (
+    agent_service,
+    claims,
+    documents,
+    evaluations,
+    payout,
+    records,
+    runs,
+)
 from backend.database import ROOT, connect, is_empty, transaction
 from backend.models import (
     Claim,
@@ -13,10 +21,13 @@ from backend.models import (
     Customer,
     Dispatch,
     DocumentName,
+    Evaluation,
+    EvaluationSummary,
     Handler,
     Instructions,
     NewDecision,
     NewDispatch,
+    NewEvaluation,
     NewFailure,
     NewPayment,
     NewPayout,
@@ -30,6 +41,7 @@ from backend.models import (
     RunClaim,
     Section,
     StartDispatch,
+    StartEvaluation,
     Step,
 )
 from backend.seed import seed
@@ -175,7 +187,7 @@ def get_instructions() -> Instructions:
 @app.post("/api/dispatches", operation_id="start_dispatch", status_code=202)
 def start_dispatch(dispatch: StartDispatch) -> None:
     """Ask the agent to work every claim in progress and every waiting one."""
-    agent_service.start_dispatch(dispatch.agents)
+    agent_service.start("dispatches", dispatch.model_dump())
 
 
 @app.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
@@ -185,11 +197,38 @@ def get_latest_dispatch() -> Dispatch | None:
         return runs.latest_dispatch(db)
 
 
+@app.post("/api/evaluations", operation_id="start_evaluation", status_code=202)
+def start_evaluation(evaluation: StartEvaluation) -> None:
+    """Ask the agent to work copies of a labelled set's claims."""
+    agent_service.start("evaluations", evaluation.model_dump())
+
+
+@app.get("/api/evaluations", operation_id="list_evaluations")
+def list_evaluations() -> list[EvaluationSummary]:
+    """List the evaluations, newest first, with their scores."""
+    with connect() as db:
+        return evaluations.list_evaluations(db)
+
+
+@app.get("/api/evaluations/{run_id}", operation_id="get_evaluation")
+def get_evaluation(run_id: int) -> Evaluation:
+    """Get an evaluation, with the agent's decisions beside the handlers'."""
+    with connect() as db:
+        return evaluations.get_evaluation(db, run_id)
+
+
 @app.post("/api/runs/dispatches", operation_id="record_dispatch", status_code=201)
 def record_dispatch(dispatch: NewDispatch) -> NewRun:
     """Start the record of a dispatch, with the claims it will work."""
     with transaction() as db:
         return NewRun(run_id=runs.record_dispatch(db, dispatch))
+
+
+@app.post("/api/runs/evaluations", operation_id="record_evaluation", status_code=201)
+def record_evaluation(evaluation: NewEvaluation) -> NewRun:
+    """Start the record of an evaluation, with its copies of the claims."""
+    with transaction() as db:
+        return NewRun(run_id=evaluations.record_evaluation(db, evaluation))
 
 
 @app.get("/api/runs/{run_id}/claims", operation_id="list_run_claims")
@@ -200,10 +239,10 @@ def list_run_claims(run_id: int) -> list[RunClaim]:
 
 
 @app.post("/api/runs/stop", operation_id="stop_runs")
-def stop_runs() -> None:
-    """Mark a run that is still open as stopped, as the agent's service isn't on it."""
-    with connect() as db:
-        runs.stop(db)
+def stop_runs() -> list[str]:
+    """Mark a run that is still open as stopped, and list the threads to clear."""
+    with transaction() as db:
+        return runs.stop(db)
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")

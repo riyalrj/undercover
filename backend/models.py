@@ -24,6 +24,7 @@ Status = Literal[
 Decision = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]
 RunStatus = Literal["running", "finished", "stopped"]
+ClaimSet = Literal["evaluation", "held_out"]
 Agents = Annotated[int, Field(ge=1, le=25)]
 Benefit = Literal[
     "trip_cancellation",
@@ -94,6 +95,13 @@ class Payment(BaseModel):
     paid_at: str
 
 
+class CopyOf(BaseModel):
+    """The claim that an evaluation's copy was made from."""
+
+    claim_id: str
+    evaluation_id: int
+
+
 class Claim(BaseModel):
     """A claim in full, with where it stands."""
 
@@ -113,6 +121,7 @@ class Claim(BaseModel):
     outcome: Outcome | None
     sign_off: SignOff | None
     payment: Payment | None
+    copy_of: CopyOf | None
 
 
 class Plan(BaseModel):
@@ -249,6 +258,60 @@ class Dispatch(BaseModel):
     summary: Summary | None
 
 
+class Scores(BaseModel):
+    """How an evaluation's decisions compare with the handlers' own."""
+
+    decision_accuracy: float
+    accuracy: float
+    cost_of_mistakes: float
+    straight_through_rate: float
+    model_cost_per_claim: float
+    seconds_per_claim: float
+
+
+class EvaluatedClaim(BaseModel):
+    """A claim in an evaluation, with the agent's decision beside the handler's."""
+
+    claim_id: str
+    copy_of: str
+    summary: str
+    status: Status
+    decision: Decision | None
+    payout: float | None
+    reason: str | None
+    handler_decision: Decision
+    handler_payout: float
+    correct: bool | None
+    cost_of_mistake: float | None
+    started_at: str | None
+    seconds: Spent
+    cost: Spent
+
+
+class EvaluationSummary(BaseModel):
+    """An evaluation, with its settings and its scores once it has finished."""
+
+    run_id: int
+    status: RunStatus
+    claim_set: ClaimSet
+    tiny: bool
+    agents: int
+    model: str
+    reasoning_effort: str
+    started_at: str
+    finished_at: str | None
+    seconds: float | None
+    claims_worked: int
+    claims_in_total: int
+    scores: Scores | None
+
+
+class Evaluation(EvaluationSummary):
+    """An evaluation with its claims."""
+
+    claims: list[EvaluatedClaim]
+
+
 class NewRun(BaseModel):
     """The run whose record has been started."""
 
@@ -263,6 +326,20 @@ class StartDispatch(BaseModel):
 
 class NewDispatch(StartDispatch):
     """The settings of a dispatch that is starting."""
+
+    model: Text
+    reasoning_effort: Text
+
+
+class StartEvaluation(StartDispatch):
+    """The labelled set to work, whole or just its tiny claims."""
+
+    claim_set: ClaimSet
+    tiny: bool
+
+
+class NewEvaluation(StartEvaluation):
+    """The settings of an evaluation that is starting."""
 
     model: Text
     reasoning_effort: Text

@@ -97,6 +97,11 @@ def describe(error: BaseException) -> str:
     return f"{type(error).__name__}: {shorten(str(error), 200)}"
 
 
+def clear(thread_id: str) -> None:
+    """Delete the saved progress of an evaluation's copy."""
+    progress().delete_thread(thread_id)
+
+
 def carry_on(claim: dict[str, Any], run_id: int | None) -> Report:
     """Work a claim in progress, and settle it unless the model is too busy."""
     claim_id = claim["claim_id"]
@@ -110,7 +115,11 @@ def carry_on(claim: dict[str, Any], run_id: int | None) -> Report:
         problem = describe(error)
     finally:
         meter.record()
-    return settle(claim_id, problem)
+    report = settle(claim_id, problem)
+    if claim["copy_of"]:
+        # An evaluation is done with a copy here, even one held for a sign-off.
+        clear(claim["thread_id"])
+    return report
 
 
 def start(claim_id: str) -> dict[str, Any]:

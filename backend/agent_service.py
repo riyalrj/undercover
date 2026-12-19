@@ -2,6 +2,7 @@
 
 import logging
 import os
+from typing import Any
 
 import httpx
 from fastapi import HTTPException
@@ -15,11 +16,11 @@ def client() -> httpx.Client:
     return httpx.Client(base_url=address, timeout=10)
 
 
-def start_dispatch(agents: int) -> None:
-    """Ask the agent to start a dispatch, and pass on its reason if it refuses."""
+def start(kind: str, settings: dict[str, Any]) -> None:
+    """Ask the agent to start a run, and pass on its reason if it refuses."""
     try:
         with client() as agent:
-            answer = agent.post("/dispatches", json={"agents": agents})
+            answer = agent.post(f"/{kind}", json=settings)
     except httpx.TransportError as error:
         problem = "The agent's service isn't running, so nothing was started."
         raise HTTPException(503, problem) from error

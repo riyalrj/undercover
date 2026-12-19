@@ -9,7 +9,9 @@ from sqlalchemy.schema import CreateSchema
 from backend.database import (
     ROOT,
     SCHEMA,
+    answers,
     claims,
+    held_out_claims,
     records,
     settings,
     tables,
@@ -36,6 +38,10 @@ def seed() -> int:
         ("add_on", "add_on", plans["add_ons"]),
         ("handler", "handler_id", read("handlers.json")),
     ]
+    labels = [
+        ("evaluation", read("evals/decisions.json")),
+        ("held_out", read("evals/held_out_decisions.json")),
+    ]
     limit = read("company.json")["payout_approval_limit"]
     with transaction() as db:
         if db.dialect.name == "postgresql":
@@ -44,9 +50,27 @@ def seed() -> int:
             db.execute(delete(table(name)))
         tables.drop_all(db)
         tables.create_all(db)
+        for where, filed in (
+            (claims, queue),
+            (held_out_claims, read("evals/held_out_claims.json")),
+        ):
+            db.execute(
+                insert(where),
+                [{"claim_id": claim["claim_id"], "filed": claim} for claim in filed],
+            )
         db.execute(
-            insert(claims),
-            [{"claim_id": claim["claim_id"], "filed": claim} for claim in queue],
+            insert(answers),
+            [
+                {
+                    "claim_set": claim_set,
+                    **{
+                        name: answer[name]
+                        for name in ("claim_id", "tiny", "decision", "payout")
+                    },
+                }
+                for claim_set, decisions in labels
+                for answer in decisions
+            ],
         )
         db.execute(
             insert(records),

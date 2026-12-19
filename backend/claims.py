@@ -137,6 +137,8 @@ def sign_off(db: Connection, claim_id: str, handler_id: str) -> Claim:
     """Sign off a payout over the limit, which leaves it for the agent to pay."""
     claim = claim_row(db, claim_id, lock=True)
     handler = record(db, "handler", handler_id)
+    if claim["copy_of"]:
+        refuse("This is an evaluation's copy of a claim, so it can't be signed off.")
     if claim["status"] != "awaiting_sign_off":
         refuse("This claim isn't waiting for sign-off.")
     if not handler["can_approve_over_limit"]:

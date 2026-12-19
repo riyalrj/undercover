@@ -6,7 +6,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from threading import Lock, Thread
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -20,12 +20,18 @@ running = Lock()
 
 
 def stop_runs() -> None:
-    """Mark a run that is still open as stopped, as soon as the backend is there."""
+    """Mark a run that is still open as stopped, as soon as the backend is there.
+
+    An evaluation's copies are never carried on, so their saved progress goes too.
+    """
     while True:
         try:
-            return api.post("/api/runs/stop", {})
+            threads = api.post("/api/runs/stop", {})
+            break
         except httpx.ConnectError:
             time.sleep(0.5)
+    for thread_id in threads:
+        main.clear(thread_id)
 
 
 @asynccontextmanager
@@ -47,6 +53,13 @@ class NewDispatch(BaseModel):
     """How many claim agents work at once."""
 
     agents: Annotated[int, Field(ge=1, le=25)]
+
+
+class NewEvaluation(NewDispatch):
+    """The labelled set to work, whole or just its tiny claims."""
+
+    claim_set: Literal["evaluation", "held_out"]
+    tiny: bool
 
 
 def start(work: Callable[[], None]) -> None:
@@ -74,6 +87,12 @@ def start(work: Callable[[], None]) -> None:
 def start_dispatch(new: NewDispatch) -> None:
     """Start a dispatch over the queue."""
     start(lambda: dispatcher.dispatch(new.agents))
+
+
+@app.post("/evaluations", operation_id="start_evaluation", status_code=202)
+def start_evaluation(new: NewEvaluation) -> None:
+    """Start an evaluation over one of the labelled sets."""
+    start(lambda: dispatcher.evaluate(new.agents, new.claim_set, tiny=new.tiny))
 
 
 def resume(claim_id: str) -> None:

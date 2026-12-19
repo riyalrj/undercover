@@ -9,6 +9,7 @@ from backend.database import claims, records, settings
 from backend.models import (
     Claim,
     ClaimSummary,
+    CopyOf,
     Customer,
     Handler,
     Outcome,
@@ -48,15 +49,25 @@ def claim_row(db: Connection, claim_id: str, *, lock: bool = False) -> dict[str,
 
 def to_claim(claim: dict[str, Any]) -> Claim:
     """Build a claim from its row, with its decision, sign-off and payment."""
-    outcome = sign_off = payment = None
+    outcome = sign_off = payment = copy_of = None
     if claim["decided_at"]:
         outcome = Outcome.model_validate(claim)
     if claim["signed_off_at"]:
         sign_off = SignOff.model_validate(claim)
     if claim["paid_at"]:
         payment = Payment(amount=claim["paid_amount"], paid_at=claim["paid_at"])
+    if claim["copy_of"]:
+        copy_of = CopyOf(
+            claim_id=claim["copy_of"], evaluation_id=claim["evaluation_id"]
+        )
     return Claim.model_validate(
-        {**claim, "outcome": outcome, "sign_off": sign_off, "payment": payment}
+        {
+            **claim,
+            "outcome": outcome,
+            "sign_off": sign_off,
+            "payment": payment,
+            "copy_of": copy_of,
+        }
     )
 
 
@@ -78,11 +89,12 @@ def approval_limit(db: Connection) -> float:
 
 
 def list_claims(db: Connection) -> list[ClaimSummary]:
-    """Return every claim in queue order."""
+    """Return every claim in queue order, without the evaluations' copies."""
     customer_id = claims.c.filed["customer_id"].as_string()
     rows = db.execute(
         select(claims, records.c.record["name"].as_string().label("customer_name"))
         .join(records, (records.c.kind == "customer") & (records.c.id == customer_id))
+        .where(claims.c.copy_of.is_(None))
         .order_by(claims.c.claim_id)
     ).mappings()
     return [ClaimSummary.model_validate({**row["filed"], **row}) for row in rows]

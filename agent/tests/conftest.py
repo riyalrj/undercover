@@ -1,5 +1,6 @@
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
+from threading import Event
 
 import httpx
 import pytest
@@ -191,3 +192,24 @@ def only():
             db.execute(delete(claims).where(claims.c.claim_id.not_in(claim_ids)))
 
     return keep
+
+
+class Blocked:
+    """A stub model that waits for the test before it decides."""
+
+    def __init__(self, llm):
+        self.llm = llm
+        self.started = Event()
+        self.carry_on = Event()
+        llm.replies = self.wait(llm.replies)
+
+    def wait(self, replies):
+        self.started.set()
+        self.carry_on.wait(10)
+        yield from replies
+
+
+@pytest.fixture
+def blocked(script, decision):
+    """Hold up a run until the test lets it carry on."""
+    return Blocked(script(decision("decline", 0)))

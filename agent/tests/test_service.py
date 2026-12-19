@@ -1,7 +1,5 @@
 """The agent's service, as the backend uses it: starting runs and paying sign-offs."""
 
-from threading import Event
-
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -91,23 +89,14 @@ def test_a_dispatch_is_started_from_the_backend(team, only):
 
 
 @pytest.mark.usefixtures("running_service")
-def test_a_second_start_is_refused(team, only, script, decision):
+def test_a_second_start_is_refused(team, only, blocked):
     only("CLM-1001")
-    started, carry_on = Event(), Event()
-
-    def waits():
-        started.set()
-        carry_on.wait(10)
-        yield from script(decision("decline", 0)).replies
-
-    llm = script()
-    llm.replies = waits()
-    team({"CLM-1001": llm})
+    team({"CLM-1001": blocked.llm})
     dispatch()
-    started.wait(10)
+    blocked.started.wait(10)
     with pytest.raises(api.Refused, match="already working through a dispatch"):
         dispatch()
-    carry_on.set()
+    blocked.carry_on.set()
     wait()
     assert latest()["status"] == "finished"
     dispatch()

@@ -91,9 +91,19 @@ def run(claims: Dispatch, agents: int) -> None:
             raise
 
 
+def start(kind: str, settings: dict[str, Any]) -> None:
+    """Record a new run, and work its claims."""
+    run_id = api.post(f"/api/runs/{kind}", {**settings, **model.choice()})["run_id"]
+    run({"run_id": run_id, "claims": []}, settings["agents"])
+    api.post(f"/api/runs/{run_id}/finish", {})
+
+
 def dispatch(agents: int) -> None:
     """Work every claim left in progress and every waiting claim."""
-    settings = {"agents": agents, **model.choice()}
-    run_id = api.post("/api/runs/dispatches", settings)["run_id"]
-    run({"run_id": run_id, "claims": []}, agents)
-    api.post(f"/api/runs/{run_id}/finish", {})
+    start("dispatches", {"agents": agents})
+
+
+def evaluate(agents: int, claim_set: str, *, tiny: bool) -> None:
+    """Work copies of a labelled set's claims, or of just its tiny ones."""
+    settings = {"agents": agents, "claim_set": claim_set, "tiny": tiny}
+    start("evaluations", settings)
