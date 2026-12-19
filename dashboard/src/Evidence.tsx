@@ -169,8 +169,8 @@ function History({ customer }: Readonly<{ customer: Customer }>) {
 /** Everything a handler would read to decide the claim. */
 export function Evidence({ claim }: Readonly<{ claim: Claim }>) {
   const claimId = claim.claim_id;
-  const { data: policy } = useApi(getPolicy, { claimId });
-  const { data: customer } = useApi(getCustomer, { claimId });
+  const { data: policy } = useApi(getPolicy, { id: claimId });
+  const { data: customer } = useApi(getCustomer, { id: claimId });
   return (
     <div className="evidence">
       <section className="panel">

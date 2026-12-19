@@ -251,3 +251,17 @@ it("opens a claim from the queue", async () => {
     screen.getByRole("link", { name: "CLM-1008" }).getAttribute("href"),
   ).toBe("#/claims/CLM-1008");
 });
+
+it("shows an evaluation's copy with no way to sign it off", async () => {
+  await open({
+    ...AWAITING,
+    copy_of: { claim_id: "CLM-1108", evaluation_id: 4 },
+  });
+  expect(screen.getByText(/This is a copy of CLM-1108/)).toBeDefined();
+  const link = screen.getByRole("link", { name: "evaluation 4" });
+  expect(link.getAttribute("href")).toBe("#/evaluations/4");
+  const decision = screen.getByRole("region", { name: "Decision" });
+  expect(decision.textContent).toContain("Approved for $2,240.00");
+  expect(decision.textContent).toContain("a real claim would wait");
+  expect(within(decision).queryByRole("button")).toBeNull();
+});

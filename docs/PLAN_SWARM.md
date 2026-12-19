@@ -233,11 +233,11 @@ With stub models, as tests:
 
 **Success criteria**
 
-- [ ] Component tests cover an empty scoreboard, an evaluation that is running, finished and stopped, the form and a refused start
-- [ ] Component tests cover an evaluation with hits and misses, and the page of a copy whose approval is over the limit
-- [ ] An end-to-end test starts an evaluation in the browser and sees the stand-in receive N and the set. It then plays the evaluation through the API, and the scoreboard shows its measures
-- [ ] Screenshots of the scoreboard, an evaluation and a copy, in light and dark and on a narrow screen, follow `docs/BRAND.md`, and the console has no errors
-- [ ] `npm run check` passes
+- [x] Component tests cover an empty scoreboard, an evaluation that is running, finished and stopped, the form and a refused start
+- [x] Component tests cover an evaluation with hits and misses, and the page of a copy whose approval is over the limit
+- [x] An end-to-end test starts an evaluation in the browser and sees the stand-in receive N and the set. It then plays the evaluation through the API, and the scoreboard shows its measures
+- [x] Screenshots of the scoreboard, an evaluation and a copy, in light and dark and on a narrow screen, follow `docs/BRAND.md`, and the console has no errors
+- [x] `npm run check` passes
 
 ## Phase 6: Everything together
 

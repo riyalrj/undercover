@@ -76,8 +76,8 @@ def start(work: Callable[[], None]) -> None:
             work()
         except Exception:
             logger.exception("The run was stopped by an error.")
+            stop_runs()
         finally:
-            stop_runs()  # A run that finished stays as it is.
             running.release()
 
     Thread(target=run, daemon=True).start()

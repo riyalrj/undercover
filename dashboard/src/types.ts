@@ -1,6 +1,7 @@
 export type Status =
   "waiting" | "in_progress" | "awaiting_sign_off" | "decided" | "needs_handler";
 export type RunStatus = "running" | "finished" | "stopped";
+export type ClaimSet = "evaluation" | "held_out";
 export type Decision = "approve" | "decline" | "refer";
 
 export interface ClaimSummary {
@@ -37,6 +38,7 @@ export interface Claim {
   } | null;
   sign_off: { handler_name: string; signed_off_at: string } | null;
   payment: { amount: number; paid_at: string } | null;
+  copy_of: { claim_id: string; evaluation_id: number } | null;
 }
 
 export interface Policy {
@@ -126,6 +128,52 @@ export interface Dispatch {
   cost: number;
   claims: RunClaim[];
   summary: Summary | null;
+}
+
+export interface Scores {
+  decision_accuracy: number;
+  accuracy: number;
+  cost_of_mistakes: number;
+  straight_through_rate: number;
+  model_cost_per_claim: number;
+  seconds_per_claim: number;
+}
+
+export interface EvaluationSummary {
+  run_id: number;
+  status: RunStatus;
+  claim_set: ClaimSet;
+  tiny: boolean;
+  agents: number;
+  model: string;
+  reasoning_effort: string;
+  started_at: string;
+  finished_at: string | null;
+  seconds: number | null;
+  claims_worked: number;
+  claims_in_total: number;
+  scores: Scores | null;
+}
+
+export interface EvaluatedClaim {
+  claim_id: string;
+  copy_of: string;
+  summary: string;
+  status: Status;
+  decision: Decision | null;
+  payout: number | null;
+  reason: string | null;
+  handler_decision: Decision;
+  handler_payout: number;
+  correct: boolean | null;
+  cost_of_mistake: number | null;
+  started_at: string | null;
+  seconds: number;
+  cost: number;
+}
+
+export interface Evaluation extends EvaluationSummary {
+  claims: EvaluatedClaim[];
 }
 
 export interface Instructions {

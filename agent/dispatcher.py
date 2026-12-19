@@ -95,7 +95,8 @@ def start(kind: str, settings: dict[str, Any]) -> None:
     """Record a new run, and work its claims."""
     run_id = api.post(f"/api/runs/{kind}", {**settings, **model.choice()})["run_id"]
     run({"run_id": run_id, "claims": []}, settings["agents"])
-    api.post(f"/api/runs/{run_id}/finish", {})
+    for thread_id in api.post(f"/api/runs/{run_id}/finish", {}):
+        main.clear(thread_id)
 
 
 def dispatch(agents: int) -> None:

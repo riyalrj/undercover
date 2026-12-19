@@ -246,7 +246,7 @@ def stop_runs() -> list[str]:
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: int) -> None:
-    """Record that a run has worked all its claims."""
-    with connect() as db:
-        runs.finish(db, run_id)
+def finish_run(run_id: int) -> list[str]:
+    """Record that a run has worked all its claims, and list the threads to clear."""
+    with transaction() as db:
+        return runs.finish(db, run_id)

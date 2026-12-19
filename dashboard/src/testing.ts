@@ -4,6 +4,8 @@ import type {
   ClaimSummary,
   Customer,
   Dispatch,
+  EvaluatedClaim,
+  Evaluation,
   Handler,
   Policy,
   RunClaim,
@@ -105,6 +107,7 @@ export const CLAIM: Claim = {
   outcome: null,
   sign_off: null,
   payment: null,
+  copy_of: null,
 };
 
 export const POLICY: Policy = {
@@ -161,3 +164,77 @@ export const HANDLERS: Handler[] = [
   },
   { handler_id: "HND-09", name: "A Trainee", can_approve_over_limit: false },
 ];
+
+const MATCHED: EvaluatedClaim = {
+  claim_id: "CLM-1101-E4",
+  copy_of: "CLM-1101",
+  summary: "Ferry canceled in a storm",
+  status: "decided",
+  decision: "approve",
+  payout: 250,
+  reason: "The wording covers this.",
+  handler_decision: "approve",
+  handler_payout: 250,
+  correct: true,
+  cost_of_mistake: 0,
+  started_at: "2026-12-19T10:00:01+00:00",
+  seconds: 24.6,
+  cost: 0.0031,
+};
+
+/** An evaluation with a claim that matches, two misses and one with no decision. */
+export const EVALUATION: Evaluation = {
+  run_id: 4,
+  status: "finished",
+  claim_set: "held_out",
+  tiny: true,
+  agents: 5,
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  started_at: "2026-12-19T10:00:00+00:00",
+  finished_at: "2026-12-19T10:01:10+00:00",
+  seconds: 70,
+  claims_worked: 4,
+  claims_in_total: 4,
+  scores: {
+    decision_accuracy: 0.5,
+    accuracy: 0.25,
+    cost_of_mistakes: 1575.5,
+    straight_through_rate: 0.75,
+    model_cost_per_claim: 0.00312,
+    seconds_per_claim: 24.6,
+  },
+  claims: [
+    MATCHED,
+    {
+      ...MATCHED,
+      claim_id: "CLM-1102-E4",
+      copy_of: "CLM-1102",
+      payout: 224.5,
+      correct: false,
+      cost_of_mistake: 25.5,
+      reason: "The deductible comes off.",
+    },
+    {
+      ...MATCHED,
+      claim_id: "CLM-1103-E4",
+      copy_of: "CLM-1103",
+      decision: "decline",
+      payout: 0,
+      correct: false,
+      cost_of_mistake: 1500,
+      reason: "It is excluded.",
+    },
+    {
+      ...MATCHED,
+      claim_id: "CLM-1104-E4",
+      copy_of: "CLM-1104",
+      status: "needs_handler",
+      decision: null,
+      payout: null,
+      reason: null,
+      correct: false,
+      cost_of_mistake: 50,
+    },
+  ],
+};

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   Claim,
+  ClaimSet,
   ClaimSummary,
   Customer,
   Dispatch,
+  Evaluation,
+  EvaluationSummary,
   Handler,
   Instructions,
   Policy,
@@ -45,6 +48,10 @@ export const listHandlers = () => request("/handlers") as Promise<Handler[]>;
 export const getLatestDispatch = async () => ({
   dispatch: (await request("/dispatches/latest")) as Dispatch | null,
 });
+export const listEvaluations = () =>
+  request("/evaluations") as Promise<EvaluationSummary[]>;
+export const getEvaluation = (runId: string) =>
+  request(`/evaluations/${runId}`) as Promise<Evaluation>;
 export const getInstructions = () =>
   request("/instructions") as Promise<Instructions>;
 
@@ -54,6 +61,11 @@ export const signOff = (claimId: string, handlerId: string) =>
   }) as Promise<Claim>;
 export const startDispatch = (agents: number) =>
   post("/dispatches", { agents });
+export const startEvaluation = (
+  agents: number,
+  claimSet: ClaimSet,
+  tiny: boolean,
+) => post("/evaluations", { agents, claim_set: claimSet, tiny });
 
 interface Loaded<T> {
   data: T | null;
@@ -67,14 +79,14 @@ const never = () => false;
  * or every second while it is about to change.
  */
 export function useApi<T>(
-  load: (claimId: string) => Promise<T>,
+  load: (id: string) => Promise<T>,
   {
     live = false,
-    claimId = "",
+    id = "",
     aboutToChange = never,
   }: {
     live?: boolean;
-    claimId?: string;
+    id?: string;
     aboutToChange?: (data: T) => boolean;
   } = {},
 ) {
@@ -89,7 +101,7 @@ export function useApi<T>(
       timer = setTimeout(update, delay);
     };
     const update = () => {
-      load(claimId).then(
+      load(id).then(
         (data) => {
           if (stopped) return;
           setLoaded({ data, error: null });
@@ -108,7 +120,7 @@ export function useApi<T>(
       stopped = true;
       clearTimeout(timer);
     };
-  }, [load, claimId, live, aboutToChange, round]);
+  }, [load, id, live, aboutToChange, round]);
 
   const refresh = useCallback(() => {
     setRound((count) => count + 1);

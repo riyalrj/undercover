@@ -57,12 +57,14 @@ function headline({ decision, payout }: NonNullable<Claim["outcome"]>) {
   return decision === "decline" ? "Declined" : "Referred to a handler";
 }
 
-function paymentState({ payment, status }: Claim) {
+function paymentState({ payment, status, copy_of }: Claim) {
   if (payment)
     return `Paid ${money(payment.amount)}, ${moment(payment.paid_at)}`;
-  return status === "awaiting_sign_off"
-    ? "Waiting for sign-off"
-    : "Not paid yet. The agent pays it next.";
+  if (status !== "awaiting_sign_off")
+    return "Not paid yet. The agent pays it next.";
+  return copy_of
+    ? "None. It is over the approval limit, so a real claim would wait for a sign-off here."
+    : "Waiting for sign-off";
 }
 
 /** What the page says about a claim with no decision, as a heading and a line. */
@@ -141,7 +143,7 @@ export function DecisionPanel({
           </div>
         )}
       </dl>
-      {claim.status === "awaiting_sign_off" && (
+      {claim.status === "awaiting_sign_off" && !claim.copy_of && (
         <SignOffForm
           claimId={claim.claim_id}
           payout={outcome.payout}

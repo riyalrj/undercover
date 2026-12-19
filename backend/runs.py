@@ -75,21 +75,11 @@ def list_claims(db: Connection, run_id: int) -> list[RunClaim]:
     return [RunClaim.model_validate({**row["filed"], **row}) for row in rows]
 
 
-def finish(db: Connection, run_id: int) -> None:
-    """Record that a run has worked all its claims."""
-    change = update(runs).where(runs.c.run_id == run_id)
-    done = db.execute(change.values(status="finished", finished_at=now()))
-    if not done.rowcount:
-        raise HTTPException(404, f"There is no run {run_id}.")
+def left_behind(db: Connection) -> list[str]:
+    """Return the threads of the evaluations' copies that are left in progress, once.
 
-
-def stop(db: Connection) -> list[str]:
-    """Mark any run that is still open as stopped.
-
-    Return the threads of the evaluations' copies that were left in progress. Nobody
-    carries on with those, so the agent can clear what it saved for them.
+    Nobody carries on with those, so the agent can clear what it saved for them.
     """
-    db.execute(update(runs).where(runs.c.status == "running").values(status="stopped"))
     left = (
         claims.c.copy_of.is_not(None)
         & (claims.c.status == "in_progress")
@@ -98,6 +88,21 @@ def stop(db: Connection) -> list[str]:
     threads = db.execute(select(claims.c.thread_id).where(left)).scalars().all()
     db.execute(update(claims).where(left).values(thread_id=None))
     return list(threads)
+
+
+def finish(db: Connection, run_id: int) -> list[str]:
+    """Record that a run has worked all its claims, and return the threads to clear."""
+    change = update(runs).where(runs.c.run_id == run_id)
+    done = db.execute(change.values(status="finished", finished_at=now()))
+    if not done.rowcount:
+        raise HTTPException(404, f"There is no run {run_id}.")
+    return left_behind(db)
+
+
+def stop(db: Connection) -> list[str]:
+    """Mark any run that is still open as stopped, and return the threads to clear."""
+    db.execute(update(runs).where(runs.c.status == "running").values(status="stopped"))
+    return left_behind(db)
 
 
 def length(run: dict[str, Any]) -> float | None:

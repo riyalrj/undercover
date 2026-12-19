@@ -272,6 +272,10 @@ main {
   width: 5rem;
 }
 
+.start select {
+  background: var(--tint);
+}
+
 /* A long reason goes under the form without making it wider. */
 .start .problem {
   flex-basis: 100%;
@@ -420,6 +424,104 @@ tbody th {
   }
 
   .queue td:empty {
+    display: none;
+  }
+}
+
+/* The scoreboard */
+
+.note {
+  display: block;
+  color: var(--muted);
+  font: 0.875rem/1.5 var(--sans);
+}
+
+.scoreboard a,
+.evaluated a {
+  font-weight: 600;
+}
+
+.evaluated .mono,
+.rows .amount {
+  white-space: nowrap;
+}
+
+.scoreboard .progress {
+  color: var(--muted);
+}
+
+.evaluated .mark {
+  background: var(--sea-green);
+}
+
+.evaluated .waiting {
+  background: var(--marigold);
+}
+
+.evaluated .in_progress {
+  background: var(--cerulean);
+}
+
+.miss {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.evaluated .miss .mark {
+  background: var(--raspberry);
+}
+
+.rows tbody tr:nth-child(odd) > * {
+  background: var(--tint);
+}
+
+.rows tr > :first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.rows tr > :last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+/* Without room for every column, a row is a card with labels beside the values. */
+@media (max-width: 75rem) {
+  .rows,
+  .rows tbody,
+  .rows tr,
+  .rows tbody tr > * {
+    display: block;
+  }
+
+  .rows thead {
+    display: none;
+  }
+
+  .rows tbody tr {
+    padding: 0.75rem 0;
+    border-radius: 8px;
+  }
+
+  .rows tbody tr:nth-child(odd) {
+    background: var(--tint);
+  }
+
+  .rows tbody tr > * {
+    padding: 0.15rem 0.75rem;
+  }
+
+  .rows td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .rows td[data-label]::before {
+    color: var(--muted);
+    font: 0.875rem var(--sans);
+    content: attr(data-label);
+  }
+
+  .rows td:empty {
     display: none;
   }
 }

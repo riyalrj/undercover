@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { getLatestDispatch, startDispatch, useApi } from "./api";
+import { Fact } from "./Fact";
 import { cost, duration, moment, money } from "./format";
 import { StartForm } from "./StartForm";
 import { StatusMark } from "./StatusMark";
@@ -16,15 +16,6 @@ function ClaimLink({ claimId }: Readonly<{ claimId: string }>) {
     <a className="mono" href={`#/claims/${claimId}`}>
       {claimId}
     </a>
-  );
-}
-
-function Fact({ name, value }: Readonly<{ name: string; value: ReactNode }>) {
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }
 

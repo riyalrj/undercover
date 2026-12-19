@@ -104,6 +104,23 @@ def test_a_second_start_is_refused(team, only, blocked):
     assert latest()["claims"] == []
 
 
+@pytest.mark.usefixtures("running_service")
+def test_a_run_does_nothing_after_it_shows_as_finished(team, only, monkeypatch):
+    """Otherwise the next start is refused, although the dashboard offers it."""
+    only("CLM-1001")
+    team()
+    request, paths = api.request, []
+
+    def noted(method, path, *rest):
+        paths.append(path)
+        return request(method, path, *rest)
+
+    monkeypatch.setattr(api, "request", noted)
+    service.start(lambda: dispatcher.dispatch(1))
+    wait()
+    assert paths[-1].endswith("/finish")
+
+
 def test_a_start_outside_the_range_is_refused(running_service):
     for agents in (0, 26):
         start = running_service.post("/dispatches", json={"agents": agents})

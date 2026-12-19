@@ -1,0 +1,173 @@
+import { getEvaluation, useApi } from "./api";
+import { Fact } from "./Fact";
+import {
+  DECISION_LABELS,
+  cost,
+  duration,
+  moment,
+  money,
+  setName,
+} from "./format";
+import { MEASURES } from "./measures";
+import { Problem } from "./Problem";
+import { StatusMark } from "./StatusMark";
+import type { Decision, EvaluatedClaim, Evaluation } from "./types";
+
+function Facts({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
+  const { scores, seconds } = evaluation;
+  return (
+    <dl className="facts">
+      {scores &&
+        MEASURES.map(([name, read]) => (
+          <Fact key={name} name={name} value={read(scores)} />
+        ))}
+      {seconds !== null && (
+        <Fact name="Time for the run" value={duration(seconds)} />
+      )}
+      <Fact
+        name="Claims worked"
+        value={`${String(evaluation.claims_worked)} of ${String(evaluation.claims_in_total)}`}
+      />
+      <Fact name="Claim agents at once" value={evaluation.agents} />
+      <Fact name="Model" value={evaluation.model} />
+      <Fact name="Reasoning effort" value={evaluation.reasoning_effort} />
+      <Fact name="Started" value={moment(evaluation.started_at)} />
+    </dl>
+  );
+}
+
+/** Say in words how the agent's answer compares with the handler's. */
+function verdict({ correct, decision, handler_decision }: EvaluatedClaim) {
+  if (!decision) return "No decision";
+  if (correct) return "Right";
+  return decision === handler_decision ? "Wrong payout" : "Wrong decision";
+}
+
+function Result({ claim }: Readonly<{ claim: EvaluatedClaim }>) {
+  if (claim.correct === null) return <StatusMark status={claim.status} />;
+  return (
+    <span className={claim.correct ? "status" : "status miss"}>
+      <span className="mark" aria-hidden="true" />
+      {verdict(claim)}
+    </span>
+  );
+}
+
+function Answer({
+  by,
+  decision,
+  payout,
+}: Readonly<{ by: string; decision: Decision | null; payout: number | null }>) {
+  return (
+    <>
+      <td data-label={by}>{decision && DECISION_LABELS[decision]}</td>
+      <td className="amount" data-label={`${by}'s payout`}>
+        {decision === "approve" && money(payout ?? 0)}
+      </td>
+    </>
+  );
+}
+
+function Row({ claim }: Readonly<{ claim: EvaluatedClaim }>) {
+  const missed = claim.correct === false;
+  return (
+    <tr>
+      <th scope="row" className="mono">
+        <a href={`#/claims/${claim.claim_id}`}>{claim.copy_of}</a>
+      </th>
+      <td className="summary">
+        {claim.summary}
+        {missed && claim.reason && <span className="note">{claim.reason}</span>}
+      </td>
+      <td data-label="Result">
+        <Result claim={claim} />
+      </td>
+      <Answer by="Agent" decision={claim.decision} payout={claim.payout} />
+      <Answer
+        by="Handler"
+        decision={claim.handler_decision}
+        payout={claim.handler_payout}
+      />
+      <td className="amount" data-label="Cost of the mistake">
+        {claim.cost_of_mistake ? money(claim.cost_of_mistake) : ""}
+      </td>
+      <td className="amount" data-label="Model cost">
+        {cost(claim.cost)}
+      </td>
+      <td className="amount" data-label="Time">
+        {duration(claim.seconds)}
+      </td>
+    </tr>
+  );
+}
+
+function Claims({ claims }: Readonly<{ claims: EvaluatedClaim[] }>) {
+  return (
+    <div className="panel table-panel">
+      <table className="rows evaluated">
+        <thead>
+          <tr>
+            <th scope="col">Claim</th>
+            <th scope="col">Summary</th>
+            <th scope="col">Result</th>
+            <th scope="col">Agent</th>
+            <th scope="col" className="amount">
+              Payout
+            </th>
+            <th scope="col">Handler</th>
+            <th scope="col" className="amount">
+              Payout
+            </th>
+            <th scope="col" className="amount">
+              Mistake
+            </th>
+            <th scope="col" className="amount">
+              Model cost
+            </th>
+            <th scope="col" className="amount">
+              Time
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {claims.map((claim) => (
+            <Row key={claim.claim_id} claim={claim} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const STATES = {
+  running:
+    "The agent is working on this evaluation. Its scores come at the end.",
+  stopped:
+    "This evaluation was stopped before it finished, so it has no scores.",
+  finished: null,
+};
+
+export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
+  const { data: evaluation, error } = useApi(getEvaluation, {
+    id: runId,
+    live: true,
+  });
+  return (
+    <>
+      <title>{`Evaluation ${runId} | UnderCover`}</title>
+      <Problem message={error} />
+      {evaluation && (
+        <>
+          <h1>
+            Evaluation {runId}: {setName(evaluation.claim_set, evaluation.tiny)}
+          </h1>
+          <section className="panel run" aria-label="Scores">
+            {STATES[evaluation.status] && <p>{STATES[evaluation.status]}</p>}
+            <Facts evaluation={evaluation} />
+          </section>
+          <Claims claims={evaluation.claims} />
+        </>
+      )}
+    </>
+  );
+}

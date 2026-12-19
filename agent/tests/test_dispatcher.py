@@ -3,7 +3,7 @@
 import json
 import time
 from functools import cache
-from threading import Lock, Thread
+from threading import Condition, Thread
 
 import httpx
 import pytest
@@ -38,19 +38,25 @@ def start(claim_id):
 
 
 class Crowd:
-    """Counts the claims that are with a model at the same moment."""
+    """Counts the claims that are with a model at the same moment.
+
+    The first claims wait until as many as expected are there, however slow the machine.
+    """
 
     def __init__(self):
-        self.lock = Lock()
+        self.change = Condition()
         self.members = {}
+        self.expected = 1
         self.now = self.most = 0
 
     def replies(self, messages):
-        with self.lock:
+        with self.change:
             self.now += 1
             self.most = max(self.most, self.now)
-        time.sleep(0.1)
-        with self.lock:
+            self.change.notify_all()
+            self.change.wait_for(lambda: self.most >= self.expected, timeout=30)
+        time.sleep(0.1)  # Time for one too many to join.
+        with self.change:
             self.now -= 1
         yield from messages
 
@@ -70,6 +76,7 @@ def crowd(team, script, decision):
 
 
 def test_never_more_than_n_claims_at_once(crowd):
+    crowd.expected = 3
     dispatcher.dispatch(3)
     assert crowd.most == 3
     assert set(statuses().values()) == {"decided"}

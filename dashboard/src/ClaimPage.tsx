@@ -17,8 +17,8 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
     data: claim,
     error,
     refresh,
-  } = useApi(getClaim, { claimId, live: true, aboutToChange: isBeingPaid });
-  const { data: steps } = useApi(listSteps, { claimId, live: true });
+  } = useApi(getClaim, { id: claimId, live: true, aboutToChange: isBeingPaid });
+  const { data: steps } = useApi(listSteps, { id: claimId, live: true });
   return (
     <>
       <title>{`${claimId} | UnderCover`}</title>
@@ -26,6 +26,15 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       {claim && (
         <>
           <h1>{claim.summary}</h1>
+          {claim.copy_of && (
+            <p className="lead">
+              This is a copy of {claim.copy_of.claim_id}, made for{" "}
+              <a href={`#/evaluations/${String(claim.copy_of.evaluation_id)}`}>
+                evaluation {claim.copy_of.evaluation_id}
+              </a>
+              . Nothing here affects the real claim.
+            </p>
+          )}
           <dl className="facts">
             <div>
               <dt>Claim</dt>

@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Problem } from "./Problem";
 
 /** Choose how many claim agents work at once, and start a run. */
 export function StartForm({
   name,
   start,
-}: Readonly<{ name: string; start: (agents: number) => Promise<unknown> }>) {
+  children,
+}: Readonly<{
+  name: string;
+  start: (agents: number) => Promise<unknown>;
+  children?: ReactNode;
+}>) {
   const [agents, setAgents] = useState("3");
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -23,6 +28,7 @@ export function StartForm({
         });
       }}
     >
+      {children}
       <label>
         Claim agents at once
         <input

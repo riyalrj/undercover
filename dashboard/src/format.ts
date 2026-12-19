@@ -1,4 +1,4 @@
-import type { Decision, Status } from "./types";
+import type { ClaimSet, Decision, Status } from "./types";
 
 export const STATUS_LABELS: Record<Status, string> = {
   waiting: "Waiting",
@@ -13,6 +13,21 @@ export const DECISION_LABELS: Record<Decision, string> = {
   decline: "Declined",
   refer: "Referred",
 };
+
+const SET_LABELS: Record<ClaimSet, string> = {
+  evaluation: "Evaluation set",
+  held_out: "Held-out set",
+};
+
+/** Name the claims an evaluation works, such as "Held-out set, tiny claims". */
+export function setName(claimSet: ClaimSet, tiny: boolean) {
+  return SET_LABELS[claimSet] + (tiny ? ", tiny claims" : "");
+}
+
+/** Write a share such as 0.88 as "88%". */
+export function percent(share: number) {
+  return `${String(Math.round(share * 100))}%`;
+}
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
