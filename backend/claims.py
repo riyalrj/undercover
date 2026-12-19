@@ -1,7 +1,8 @@
 """Work a claim: start it, decide it, pay it, sign it off, or record that it failed.
 
 Each change runs inside one transaction that locks the claim, so a rule and the
-write it protects can't be separated by another request.
+write it protects can't be separated by another request. The agent can repeat a
+step after a restart, so a decision or a payment sent again counts as done.
 """
 
 from datetime import UTC, datetime
@@ -58,8 +59,8 @@ def add_step(db: Connection, claim_id: str, step: NewStep) -> None:
 def fail(db: Connection, claim_id: str, reason: str) -> Claim:
     """Put a failed claim back in the queue, or leave it for a handler."""
     claim = claim_row(db, claim_id, lock=True)
-    if claim["status"] != "in_progress":
-        refuse("Only a claim in progress can fail.")
+    if claim["status"] != "in_progress" or claim["decided_at"]:
+        refuse("Only a claim in progress with no decision can fail.")
     failures = claim["failures"] + 1
     if failures < MAX_FAILURES:
         status, title = "waiting", "Couldn't finish, so back in the queue"
@@ -79,14 +80,24 @@ def list_steps(db: Connection, claim_id: str) -> list[Step]:
 
 
 def decide(db: Connection, claim_id: str, new: NewDecision) -> Claim:
-    """Record the decision. A payout over the limit waits for a handler's sign-off."""
-    if claim_row(db, claim_id, lock=True)["status"] != "in_progress":
-        refuse("Only a claim in progress can be decided, and only once.")
-    over_limit = new.payout > approval_limit(db)
+    """Record the decision. An approval isn't finished until it has been paid."""
+    claim = claim_row(db, claim_id, lock=True)
+    if claim["decided_at"]:
+        if (new.decision, new.payout) == (claim["decision"], claim["payout"]):
+            return to_claim(claim)
+        refuse("This claim already has a different decision.")
+    if claim["status"] != "in_progress":
+        refuse("Only a claim in progress can be decided.")
+    if new.decision != "approve":
+        status = "decided"
+    elif new.payout > approval_limit(db):
+        status = "awaiting_sign_off"
+    else:
+        status = "in_progress"
     return save(
         db,
         claim_id,
-        status="awaiting_sign_off" if over_limit else "decided",
+        status=status,
         decided_at=now(),
         **new.model_dump(),
     )
@@ -101,16 +112,17 @@ def check_payment(db: Connection, claim: dict[str, Any], amount: float) -> None:
             f"Payment blocked. The payout is over ${limit:,.2f}, "
             "so it waits until a handler signs off."
         )
-    if claim["paid_at"]:
-        refuse("This claim has already been paid.")
     if amount != claim["payout"]:
         refuse(f"The payment must be the approved payout, ${claim['payout']:,.2f}.")
 
 
 def pay(db: Connection, claim_id: str, amount: float) -> Claim:
     """Record the payment of an approved claim. This is the only way to pay one."""
-    check_payment(db, claim_row(db, claim_id, lock=True), amount)
-    return save(db, claim_id, paid_amount=amount, paid_at=now())
+    claim = claim_row(db, claim_id, lock=True)
+    check_payment(db, claim, amount)
+    if claim["paid_at"]:
+        return to_claim(claim)
+    return save(db, claim_id, status="decided", paid_amount=amount, paid_at=now())
 
 
 def sign_off(db: Connection, claim_id: str, handler_id: str) -> Claim:
@@ -121,5 +133,11 @@ def sign_off(db: Connection, claim_id: str, handler_id: str) -> Claim:
         refuse("This claim isn't waiting for sign-off.")
     if not handler["can_approve_over_limit"]:
         refuse(f"{handler['name']} can't sign off payouts over the limit.")
-    save(db, claim_id, status="decided", signed_off_by=handler_id, signed_off_at=now())
+    save(
+        db,
+        claim_id,
+        status="in_progress",
+        signed_off_by=handler_id,
+        signed_off_at=now(),
+    )
     return pay(db, claim_id, claim["payout"])

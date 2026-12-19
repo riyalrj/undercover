@@ -1,7 +1,7 @@
 """The agent's tools, made for one claim so that a run can't touch another."""
 
 import json
-from typing import Literal
+from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field
@@ -16,7 +16,6 @@ TITLES = {
     "read_manual": "Read the claims manual",
     "work_out_payout": "Work out the payout",
     "record_decision": "Record the decision",
-    "pay_claim": "Pay the claim",
 }
 
 
@@ -133,19 +132,16 @@ def claim_tools(claim_id: str) -> list[BaseTool]:
             "lines": [line.model_dump() for line in lines],
             "paid_by_others": paid_by_others,
         }
-        try:
-            return json.dumps(api.post(f"{url}/payout", body))
-        except api.Refused as refusal:
-            return str(refusal)
+        return json.dumps(api.post(f"{url}/payout", body))
 
-    @tool(parse_docstring=True)
+    @tool(parse_docstring=True, response_format="content_and_artifact")
     def record_decision(
         reason: str,
         policy_section: str,
         decision: Literal["approve", "decline", "refer"],
         payout: float,
-    ) -> str:
-        """Record the decision on the claim. This can be done only once.
+    ) -> tuple[str, dict[str, Any]]:
+        """Record the decision on the claim, which ends your work on it.
 
         Args:
             reason: Two or three sentences that explain the decision and the payout.
@@ -160,28 +156,13 @@ def claim_tools(claim_id: str) -> list[BaseTool]:
             "decision": decision,
             "payout": payout,
         }
-        try:
-            claim = api.post(f"{url}/decision", body)
-        except api.Refused as refusal:
-            return str(refusal)
-        if claim["status"] == "awaiting_sign_off":
-            return "Recorded. The payment waits until a handler signs off."
-        if decision == "approve":
-            return "Recorded. Now pay the claim."
-        return "Recorded."
-
-    @tool(parse_docstring=True)
-    def pay_claim(amount: float) -> str:
-        """Pay the claim, once it is approved.
-
-        Args:
-            amount: The approved payout in US dollars.
-        """
-        try:
-            api.post(f"{url}/payment", {"amount": amount})
-        except api.Refused as refusal:
-            return str(refusal)
-        return f"Paid ${amount:,.2f}."
+        claim = api.post(f"{url}/decision", body)
+        # The graph decides from this what happens next. The model doesn't see it.
+        return "Recorded.", {
+            "decision": claim["outcome"]["decision"],
+            "payout": claim["outcome"]["payout"],
+            "needs_sign_off": claim["status"] == "awaiting_sign_off",
+        }
 
     return [
         *reading_tools(url),
@@ -189,5 +170,4 @@ def claim_tools(claim_id: str) -> list[BaseTool]:
         read_manual,
         work_out_payout,
         record_decision,
-        pay_claim,
     ]

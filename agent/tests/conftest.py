@@ -1,12 +1,14 @@
 from collections.abc import Iterator
+from contextlib import nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from langgraph.checkpoint.memory import InMemorySaver
 
-from agent import api, main
+from agent import api, main, model
 from backend.main import app
 from backend.seed import seed
 
@@ -42,7 +44,15 @@ def backend(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
     seed()
     monkeypatch.setattr(api, "client", lambda: TestClient(app))
-    monkeypatch.setattr(main, "RETRY_DELAY", 0)
+    monkeypatch.setattr(model, "RETRY_DELAY", 0)
+
+
+@pytest.fixture(autouse=True)
+def checkpointer(monkeypatch):
+    """Save the claims' progress in memory."""
+    saver = InMemorySaver()
+    monkeypatch.setattr(main, "progress", lambda: nullcontext(saver))
+    return saver
 
 
 @pytest.fixture
@@ -94,9 +104,20 @@ def models(monkeypatch):
 
     def use(*llms):
         following = iter(llms)
-        monkeypatch.setattr(main, "model", lambda: next(following))
+        monkeypatch.setattr(model, "chat_model", lambda: next(following))
 
     return use
+
+
+@pytest.fixture
+def work(models):
+    """Work a claim with a stub model and return the line about it."""
+
+    def run(llm, claim_id="CLM-1001"):
+        models(llm)
+        return main.work(claim_id)
+
+    return run
 
 
 @pytest.fixture

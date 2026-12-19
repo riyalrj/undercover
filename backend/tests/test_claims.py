@@ -1,8 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
+from itertools import count
 
 import pytest
 from sqlalchemy import update
 
+from backend import claims
 from backend.database import records, transaction
 
 URL = "/api/claims/CLM-1008"
@@ -94,7 +96,9 @@ def test_only_a_claim_in_progress_can_fail(client):
     assert_refused(fail(client), "in progress")
     start(client)
     decide(client, "approve", 420)
-    assert_refused(fail(client), "in progress")
+    assert_refused(fail(client), "no decision")
+    pay(client, 420)
+    assert_refused(fail(client), "no decision")
     assert claim(client)["status"] == "decided"
     assert claim(client)["failures"] == 0
 
@@ -104,13 +108,29 @@ def test_decide_needs_a_started_claim(client):
     assert claim(client)["status"] == "waiting"
 
 
+def start_again(client):
+    return client.post(f"{URL}/start", json={"thread_id": "thread-2"})
+
+
 def test_decide_only_once(client):
     start(client)
-    assert decide(client, "approve", 420).status_code == 200
-    assert_refused(decide(client, "approve", 900), "only once")
-    assert claim(client)["outcome"]["payout"] == 420
-    response = client.post(f"{URL}/start", json={"thread_id": "thread-2"})
-    assert_refused(response, "already been decided")
+    first = decide(client, "approve", 420).json()
+    assert decide(client, "approve", 420).json() == first
+    for other in (("approve", 900), ("decline", 0)):
+        assert_refused(decide(client, *other), "a different decision")
+    assert claim(client) == first
+    assert_refused(start_again(client), "already in progress")
+    paid = pay(client, 420).json()
+    assert decide(client, "approve", 420).json() == paid
+    assert_refused(start_again(client), "already been decided")
+
+
+def test_a_repeated_decision_still_waits_for_a_sign_off(client):
+    start(client)
+    first = decide(client, "approve", 2240).json()
+    assert decide(client, "approve", 2240).json() == first
+    assert first["status"] == "awaiting_sign_off"
+    assert_refused(start_again(client), "already been decided")
 
 
 @pytest.mark.parametrize(
@@ -123,14 +143,27 @@ def test_payout_must_match_the_decision(client, decision, payout):
     assert claim(client)["status"] == "in_progress"
 
 
-def test_small_approval_is_decided_and_paid_once(client):
+@pytest.fixture
+def clock(monkeypatch):
+    """Give every change a time of its own."""
+    ticks = count(1)
+    monkeypatch.setattr(claims, "now", lambda: f"moment {next(ticks)}")
+
+
+@pytest.mark.usefixtures("clock")
+def test_a_small_approval_is_in_progress_until_it_is_paid(client):
     start(client)
-    decided = decide(client, "approve", 420).json()
-    assert decided["status"] == "decided"
-    assert decided["payment"] is None
+    approved = decide(client, "approve", 420).json()
+    assert approved["status"] == "in_progress"
+    assert approved["payment"] is None
     assert_refused(pay(client, 400), "must be the approved payout, $420.00")
-    assert pay(client, 420).json()["payment"]["amount"] == 420
-    assert_refused(pay(client, 420), "already been paid")
+    paid = pay(client, 420).json()
+    assert paid["status"] == "decided"
+    assert paid["payment"]["amount"] == 420
+
+    assert pay(client, 420).json() == paid
+    assert_refused(pay(client, 400), "must be the approved payout, $420.00")
+    assert claim(client) == paid
 
 
 @pytest.mark.parametrize("decision", ["decline", "refer"])
@@ -147,7 +180,7 @@ def test_undecided_claim_is_not_paid(client):
 
 
 @pytest.mark.parametrize(
-    ("payout", "status"), [(1000.00, "decided"), (1000.01, "awaiting_sign_off")]
+    ("payout", "status"), [(1000.00, "in_progress"), (1000.01, "awaiting_sign_off")]
 )
 def test_the_limit(client, payout, status):
     start(client)
@@ -166,7 +199,7 @@ def test_large_payout_is_blocked_until_sign_off(client):
     assert signed["sign_off"]["handler_name"] == "Dana Whitfield"
     assert signed["sign_off"]["signed_off_at"]
     assert signed["payment"]["amount"] == 2240
-    assert_refused(pay(client, 2240), "already been paid")
+    assert pay(client, 2240).json() == signed
 
 
 def test_sign_off_needs_a_claim_waiting_for_it(client):
@@ -190,9 +223,11 @@ def test_sign_off_needs_a_handler_with_authority(client):
     assert claim(client)["payment"] is None
 
 
-def test_two_payments_at_once_record_one(client):
+@pytest.mark.usefixtures("clock")
+def test_payments_at_once_record_one(client):
     start(client)
     decide(client, "approve", 420)
     with ThreadPoolExecutor(8) as pool:
         responses = list(pool.map(lambda _: pay(client, 420), range(8)))
-    assert sorted(r.status_code for r in responses) == [200] + [409] * 7
+    assert [r.status_code for r in responses] == [200] * 8
+    assert len({r.json()["payment"]["paid_at"] for r in responses}) == 1

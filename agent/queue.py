@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import BaseTool, tool
 from langgraph.runtime import Runtime
 
-from agent import api, main
+from agent import api, main, model
 
 # What the queue agent sees of a claim. It doesn't need the customer's name.
 COLUMNS = (
@@ -141,10 +141,10 @@ def run_queue(max_claims: int) -> str:
     """Work the queue, up to a number of claims, and return the summary."""
     run = Run(api.post("/api/runs", {"max_claims": max_claims})["run_id"], max_claims)
     agent = create_agent(
-        main.model(),
+        model.chat_model(),
         tools=queue_tools(run),
         system_prompt=api.get("/api/instructions")["queue"],
-        middleware=[main.retries(), finishing_check(run)],
+        middleware=[model.retries(), finishing_check(run)],
     )
     summary = "The run was stopped before it finished."
     try:

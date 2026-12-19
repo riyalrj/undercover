@@ -163,22 +163,22 @@ Until phase 4, a sign-off still pays the claim itself, as today.
 
 With stub models, as tests:
 
-- [ ] A $420 approval is paid straight after the decision, with no model call in between, and its steps are in order
-- [ ] A $2,240 approval pauses. The claim waits for sign-off with no payment, and its saved thread is waiting at `approval`
-- [ ] A declined or referred claim ends without a payment
-- [ ] A refused decision goes back to the model, which corrects it
-- [ ] Two decisions in one turn record one
-- [ ] A model that goes around in circles is stopped after 30 calls, and the claim counts as failed once
-- [ ] A model call that times out twice and then works doesn't fail the claim. A rejected key isn't tried again
-- [ ] A claim that fails with an error is started afresh, with a new thread and none of the earlier messages
-- [ ] The same decision again returns the claim, and a different one is refused. The same payment again returns the claim with its first payment time, and a different amount is refused
-- [ ] Eight payments at once record one, and all eight are told it is paid
-- [ ] A claim with a decision can't be failed
+- [x] A $420 approval is paid straight after the decision, with no model call in between, and its steps are in order
+- [x] A $2,240 approval pauses. The claim waits for sign-off with no payment, and its saved thread is waiting at `approval`
+- [x] A declined or referred claim ends without a payment
+- [x] A refused decision goes back to the model, which corrects it
+- [x] Two decisions in one turn record one
+- [x] A model that goes around in circles is stopped after 30 calls, and the claim counts as failed once
+- [x] A model call that times out twice and then works doesn't fail the claim. A rejected key isn't tried again
+- [x] A claim that fails with an error is started afresh, with a new thread and none of the earlier messages
+- [x] The same decision again returns the claim, and a different one is refused. The same payment again returns the claim with its first payment time, and a different amount is refused
+- [x] Eight payments at once record one, and all eight are told it is paid
+- [x] A claim with a decision can't be failed
 
 And:
 
-- [ ] After a claim is worked with scripted replies, its checkpoints are in the `undercover` schema, seen through the Supabase MCP server
-- [ ] `npm run check:python` passes
+- [x] After a claim is worked with scripted replies, its checkpoints are in the `undercover` schema, seen through the Supabase MCP server
+- [x] `npm run check:python` passes
 
 ## Phase 4: A sign-off picks the claim back up
 

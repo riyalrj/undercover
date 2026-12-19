@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from sqlalchemy import insert
+from sqlalchemy import delete, insert, inspect, table
 from sqlalchemy.schema import CreateSchema
 
 from backend.database import (
@@ -15,6 +15,9 @@ from backend.database import (
     tables,
     transaction,
 )
+
+# Where the agent saves its progress, on Supabase.
+PROGRESS = {"checkpoints", "checkpoint_blobs", "checkpoint_writes"}
 
 
 def read(name: str) -> Any:
@@ -37,6 +40,8 @@ def seed() -> int:
     with transaction() as db:
         if db.dialect.name == "postgresql":
             db.execute(CreateSchema(SCHEMA, if_not_exists=True))
+        for name in PROGRESS.intersection(inspect(db).get_table_names()):
+            db.execute(delete(table(name)))
         tables.drop_all(db)
         tables.create_all(db)
         db.execute(

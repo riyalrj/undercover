@@ -6,7 +6,7 @@ import runpy
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 
-from agent import main
+from agent import api, main, model
 from agent.queue import run_queue
 
 
@@ -29,9 +29,10 @@ def traces(monkeypatch):
     return handler
 
 
-def test_a_claim_is_one_session(traces, script):
-    main.run("CLM-1001", "thread-1", script(("read_claim", {}), "Done."))
-    assert traces.sessions == ["CLM-1001 thread-1"]
+def test_a_claim_is_one_session(traces, work, script, decision):
+    work(script(("read_claim", {}), decision("approve", 420)))
+    thread_id = api.get("/api/claims/CLM-1001")["thread_id"]
+    assert traces.sessions == [f"CLM-1001 {thread_id}"]
 
 
 def test_each_claim_in_a_run_has_its_own_session(traces, models, script, decision):
@@ -40,7 +41,7 @@ def test_each_claim_in_a_run_has_its_own_session(traces, models, script, decisio
         ("work_claim", {"claim_id": "CLM-1002"}),
         "Worked two claims.",
     )
-    models(queue, *[script(decision("decline", 0), "Declined.") for _ in range(2)])
+    models(queue, *[script(decision("decline", 0)) for _ in range(2)])
     run_queue(2)
     assert [session.split()[0] for session in traces.sessions] == [
         "CLM-1001",
@@ -53,7 +54,7 @@ def test_no_tracing_without_keys():
 
 
 @pytest.mark.filterwarnings("ignore:.*found in sys.modules")
-@pytest.mark.parametrize("module", ["main", "queue", "__main__"])
+@pytest.mark.parametrize("module", ["main", "graph", "queue", "__main__"])
 def test_importing_the_agent_leaves_the_environment_alone(monkeypatch, module):
     def load_dotenv(**_):
         monkeypatch.setenv("DATABASE_URL", "from .env")
@@ -67,10 +68,10 @@ def test_importing_the_agent_leaves_the_environment_alone(monkeypatch, module):
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
-    default = main.model()
+    default = model.chat_model()
     assert default.model_name == "deepseek/deepseek-v4.1-flash"
     assert default.reasoning_effort == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    chosen = main.model()
+    chosen = model.chat_model()
     assert chosen.model_name == "openrouter/free"
     assert chosen.reasoning_effort is None

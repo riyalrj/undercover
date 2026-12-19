@@ -25,7 +25,7 @@ def tool_results(llm):
 @pytest.fixture
 def declined(script, decision):
     """Make a claim agent that declines its claim."""
-    return lambda: script(decision("decline", 0), "Declined.")
+    return lambda: script(decision("decline", 0))
 
 
 @pytest.fixture
@@ -107,8 +107,7 @@ def test_each_claim_is_worked_from_a_clean_start(models, script, decision):
         ("read_queue", {}), hand_over("CLM-1001"), hand_over("CLM-1002"), "Done."
     )
     first, second = [
-        script(("read_claim", {}), decision("decline", 0), "Declined.")
-        for _ in range(2)
+        script(("read_claim", {}), decision("decline", 0)) for _ in range(2)
     ]
     models(queue, first, second)
     run_queue(2)

@@ -10,9 +10,9 @@ Two documents hold the rules. The policy wording is the contract with the custom
 2. Read the sections you need. Ask for several at once.
 3. Check the claim against them.
 4. If you approve, work out the payout with the payout tool.
-5. Record your decision. You can do this only once, so finish checking first.
-6. If you approved $1,000.00 or less, pay the claim. If you approved more, stop there, because a handler has to sign off before it can be paid.
-7. Finish with one sentence on the outcome.
+5. Record your decision. That ends your work on the claim, so finish checking first.
+
+Leave the payment to UnderCover's system. It pays an approval once you record it, after a handler's sign-off when the payout needs one.
 
 ## What to read
 

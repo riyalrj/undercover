@@ -1,5 +1,8 @@
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Column, Integer, MetaData, Table, insert, select
 
+from backend.database import connect, transaction
 from backend.main import app
 from backend.seed import seed
 
@@ -68,3 +71,20 @@ def test_startup_fills_an_empty_database(tmp_path, monkeypatch):
 def test_seed_can_run_again(client):
     assert seed() == 25
     assert len(client.get("/api/claims").json()) == 25
+
+
+@pytest.mark.usefixtures("client")
+def test_seed_clears_the_agents_saved_progress():
+    agents = MetaData()
+    progress, version = [
+        Table(name, agents, Column("value", Integer))
+        for name in ("checkpoints", "checkpoint_migrations")
+    ]
+    with transaction() as db:
+        agents.create_all(db)
+        for each in (progress, version):
+            db.execute(insert(each).values(value=1))
+    seed()
+    with connect() as db:
+        assert db.execute(select(progress)).all() == []
+        assert db.execute(select(version)).all() == [(1,)]

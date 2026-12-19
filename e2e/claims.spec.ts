@@ -47,8 +47,8 @@ test("a large claim waits for a handler", async ({ page, request }) => {
   await expect(decision).toContainText("Dana Whitfield");
   await expect(decision.getByRole("button")).toHaveCount(0);
 
-  const again = await work.pay(2240);
-  expect(again.status()).toBe(409);
+  const another = await work.pay(900);
+  expect(another.status()).toBe(409);
 });
 
 test("a claim that fails twice is left for a handler", async ({
