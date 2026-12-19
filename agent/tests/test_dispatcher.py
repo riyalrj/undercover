@@ -241,7 +241,7 @@ def test_a_claim_decided_since_the_dispatch_started_is_left_alone(team, only, ca
 def test_a_sign_off_waits_for_the_claim_to_be_put_down(team, script, decision):
     team({"CLM-1008": script(decision("approve", 2240))})
     main.work("CLM-1008", None)
-    api.post("/api/claims/CLM-1008/sign-off", {"handler_id": "HND-01"})
+    api.post("/api/claims/CLM-1008/sign-off", {})
     with main.locks["CLM-1008"]:
         resuming = Thread(target=main.resume, args=["CLM-1008"])
         resuming.start()

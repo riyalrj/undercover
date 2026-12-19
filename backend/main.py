@@ -32,7 +32,6 @@ from backend.models import (
     NewPayment,
     NewPayout,
     NewRun,
-    NewSignOff,
     NewStart,
     NewSteps,
     NewWork,
@@ -45,6 +44,7 @@ from backend.models import (
     Step,
 )
 from backend.seed import seed
+from backend.sign_in import Senior, SignedIn
 
 
 @asynccontextmanager
@@ -96,11 +96,10 @@ def get_customer(claim_id: str) -> Customer:
         return records.get_customer(db, claim_id)
 
 
-@app.get("/api/handlers", operation_id="list_handlers")
-def list_handlers() -> list[Handler]:
-    """List the claims handlers."""
-    with connect() as db:
-        return records.list_handlers(db)
+@app.get("/api/me", operation_id="get_me")
+def get_me(handler: SignedIn) -> Handler:
+    """Get the handler who is signed in, with what they may do."""
+    return handler
 
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
@@ -162,11 +161,11 @@ def pay_claim(claim_id: str, payment: NewPayment) -> Claim:
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
-    claim_id: str, sign_off: NewSignOff, background: BackgroundTasks
+    claim_id: str, handler: Senior, background: BackgroundTasks
 ) -> Claim:
     """Sign off a payout over the limit, so that the agent can pay it."""
     with transaction() as db:
-        claim = claims.sign_off(db, claim_id, sign_off.handler_id)
+        claim = claims.sign_off(db, claim_id, handler)
     background.add_task(agent_service.resume, claim_id)
     return claim
 
@@ -185,7 +184,7 @@ def get_instructions() -> Instructions:
 
 
 @app.post("/api/dispatches", operation_id="start_dispatch", status_code=202)
-def start_dispatch(dispatch: StartDispatch) -> None:
+def start_dispatch(dispatch: StartDispatch, _: SignedIn) -> None:
     """Ask the agent to work every claim in progress and every waiting one."""
     agent_service.start("dispatches", dispatch.model_dump())
 
@@ -198,7 +197,7 @@ def get_latest_dispatch() -> Dispatch | None:
 
 
 @app.post("/api/evaluations", operation_id="start_evaluation", status_code=202)
-def start_evaluation(evaluation: StartEvaluation) -> None:
+def start_evaluation(evaluation: StartEvaluation, _: SignedIn) -> None:
     """Ask the agent to work copies of a labelled set's claims."""
     agent_service.start("evaluations", evaluation.model_dump())
 

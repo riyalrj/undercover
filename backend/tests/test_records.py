@@ -63,11 +63,6 @@ def test_unknown_claim(client):
         assert response.json()["detail"] == "There is no claim CLM-9999."
 
 
-def test_handlers(client):
-    handlers = client.get("/api/handlers").json()
-    assert [h["handler_id"] for h in handlers] == ["HND-01", "HND-02", "HND-03"]
-
-
 def test_startup_fills_an_empty_database(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "new.db"))
     with TestClient(app) as client:

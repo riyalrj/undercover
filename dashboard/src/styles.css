@@ -85,9 +85,15 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem 2rem;
   padding-bottom: 0;
+}
+
+.signed-in {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .wordmark {
@@ -122,6 +128,38 @@ nav a[aria-current] {
 main {
   display: grid;
   gap: 1.25rem;
+}
+
+.page-header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sign-in {
+  max-width: 28rem;
+  padding-top: 12vh;
+}
+
+.sign-in .wordmark,
+.sign-in .panel {
+  margin: 0;
+}
+
+.sign-in .panel {
+  display: grid;
+  gap: 1.5rem;
+  padding: 2rem;
+}
+
+.stacked {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.stacked label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 500;
 }
 
 .lead {
@@ -618,14 +656,8 @@ blockquote {
   background: var(--tint);
 }
 
-.sign-off p {
+.sign-off > p {
   flex-basis: 100%;
-}
-
-.sign-off label {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.875rem;
 }
 
 select,
@@ -652,6 +684,15 @@ button {
 
 button:hover {
   background: color-mix(in srgb, var(--sea-green), white 25%);
+}
+
+.quiet {
+  background: none;
+  color: var(--link);
+}
+
+.quiet:hover {
+  background: var(--tint);
 }
 
 button:disabled {

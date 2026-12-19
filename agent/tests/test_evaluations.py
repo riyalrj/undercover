@@ -102,7 +102,7 @@ def test_every_copy_is_finished_with_and_its_progress_cleared(
     assert [len(threads[claim_id]) for claim_id in sorted(threads)] == [1, 2, 1]
     assert not any(saved(thread) for each in threads.values() for thread in each)
     with pytest.raises(api.Refused, match="can't be signed off"):
-        api.post("/api/claims/CLM-1008-E1/sign-off", {"handler_id": "HND-01"})
+        api.post("/api/claims/CLM-1008-E1/sign-off", {})
 
 
 def test_what_the_agent_reads_never_says_that_it_is_a_copy(

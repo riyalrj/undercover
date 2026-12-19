@@ -87,7 +87,7 @@ def test_the_wait_for_a_sign_off_is_left_out(work, slow, decision, clock, models
     work(slow(("read_claim", {}), decision("approve", 2240)), "CLM-1008")
     clock.time += THREE_DAYS
     models(slow())
-    api.post("/api/claims/CLM-1008/sign-off", {"handler_id": "HND-01"})
+    api.post("/api/claims/CLM-1008/sign-off", {})
     assert api.get("/api/claims/CLM-1008")["payment"]
     assert sum(seconds for seconds, *_ in recorded("CLM-1008")) == 10
 

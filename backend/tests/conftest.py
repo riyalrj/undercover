@@ -1,12 +1,53 @@
 import json
+from datetime import UTC, datetime, timedelta
 
 import httpx
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
+from jwt.algorithms import ECAlgorithm
 
-from backend import agent_service
+from backend import agent_service, sign_in
 from backend.main import app
 from backend.seed import seed
+
+DANA = "dana.whitfield@undercover.example"
+
+
+class Auth:
+    """Stands in for Supabase Auth, with a signing key of its own."""
+
+    def __init__(self):
+        self.key = ec.generate_private_key(ec.SECP256R1())
+        public = json.loads(ECAlgorithm.to_jwk(self.key.public_key()))
+        self.keys = {"keys": [{**public, "kid": "ours", "alg": "ES256", "use": "sig"}]}
+
+    def token(self, email=DANA, *, age=0, key=None, algorithm="ES256", **changes):
+        """Sign a handler in, with a token that Supabase made some seconds ago."""
+        made = datetime.now(UTC) - timedelta(seconds=age)
+        claims = {
+            "aud": "authenticated",
+            "email": email,
+            "iat": made,
+            "exp": made + timedelta(hours=1),
+            **changes,
+        }
+        signer = key or self.key
+        return jwt.encode(claims, signer, algorithm, headers={"kid": "ours"})
+
+    def header(self, *args, **changes):
+        return {"Authorization": f"Bearer {self.token(*args, **changes)}"}
+
+
+@pytest.fixture
+def auth(monkeypatch):
+    """Answer the backend's requests for Supabase's public keys."""
+    service = Auth()
+    monkeypatch.setenv("VITE_SUPABASE_URL", "https://supabase.test")
+    monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _: service.keys)
+    sign_in.public_keys.cache_clear()
+    return service
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +86,14 @@ def agent(monkeypatch):
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def client(tmp_path, monkeypatch, auth):
+    """Return a client for the backend, with Dana Whitfield signed in."""
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
     seed()
-    return TestClient(app)
+    return TestClient(app, headers=auth.header())
+
+
+@pytest.fixture
+def as_marcus(auth):
+    """Sign a request in as Marcus Oyelaran, who can't sign off over the limit."""
+    return auth.header("marcus.oyelaran@undercover.example")

@@ -140,6 +140,7 @@ it("starts an evaluation with the claims and the agents chosen", async () => {
   });
   replies["/api/evaluations"] = null;
   fireEvent.click(screen.getByRole("button", { name: "Start an evaluation" }));
+  await settle();
   expect(backend).toHaveBeenCalledWith(
     "/api/evaluations",
     expect.objectContaining({
@@ -147,8 +148,7 @@ it("starts an evaluation with the claims and the agents chosen", async () => {
       body: '{"agents":5,"claim_set":"held_out","tiny":true}',
     }),
   );
-  await settle();
-  expect(screen.getByRole("button").textContent).toBe("Starting");
+  expect(screen.getByRole("button", { name: "Starting" })).toBeDefined();
 });
 
 it("shows why a start was refused", async () => {

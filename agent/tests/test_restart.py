@@ -55,7 +55,7 @@ def titles():
 
 
 def sign_off(claim_id):
-    api.post(f"/api/claims/{claim_id}/sign-off", {"handler_id": "HND-01"})
+    api.post(f"/api/claims/{claim_id}/sign-off", {})
 
 
 def test_a_claim_carries_on_from_its_last_step(stopped, team, script, decision):

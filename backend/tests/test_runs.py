@@ -126,8 +126,7 @@ def test_a_summary_comes_from_the_records(client, dispatch):
     }
     assert latest(client)["summary"] == summary
 
-    signature = {"handler_id": "HND-01"}
-    client.post("/api/claims/CLM-1008/sign-off", json=signature)
+    client.post("/api/claims/CLM-1008/sign-off")
     client.post("/api/claims/CLM-1008/payment", json={"amount": 2240})
     assert latest(client)["summary"] == {**summary, "awaiting_sign_off": []}
 

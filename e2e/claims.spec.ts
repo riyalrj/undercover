@@ -39,7 +39,6 @@ test("a large claim waits for a handler", async ({ page, request }) => {
   await expect(decision).toContainText("Approved for $2,240.00");
   await expect(decision).not.toContainText("Paid $");
 
-  await decision.getByLabel("Your name").selectOption("Dana Whitfield");
   await decision.getByRole("button", { name: "Sign off $2,240.00" }).click();
   await expect(decision).toContainText("Dana Whitfield");
   await expect(decision).toContainText("Not paid yet. The agent pays it next.");

@@ -16,7 +16,7 @@ def titles(claim_id="CLM-1008"):
 
 
 def sign_off(claim_id="CLM-1008"):
-    return api.post(f"/api/claims/{claim_id}/sign-off", {"handler_id": "HND-02"})
+    return api.post(f"/api/claims/{claim_id}/sign-off", {})
 
 
 @pytest.fixture

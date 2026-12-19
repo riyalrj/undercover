@@ -71,18 +71,6 @@ def to_claim(claim: dict[str, Any]) -> Claim:
     )
 
 
-def record(db: Connection, kind: str, record_id: str) -> dict[str, Any]:
-    """Return one of the business's records, or a 404 if there isn't one."""
-    found = db.execute(
-        select(records.c.record).where(
-            records.c.kind == kind, records.c.id == record_id
-        )
-    ).scalar_one_or_none()
-    if found is None:
-        raise HTTPException(404, f"There is no {kind} {record_id}.")
-    return found
-
-
 def approval_limit(db: Connection) -> float:
     """Return the largest payout that needs no sign-off."""
     return db.execute(select(settings.c.payout_approval_limit)).scalar_one()
@@ -138,11 +126,11 @@ def get_customer(db: Connection, claim_id: str) -> Customer:
     return Customer.model_validate(customer)
 
 
-def list_handlers(db: Connection) -> list[Handler]:
-    """Return the claims handlers."""
-    rows = db.execute(
-        select(records.c.record)
-        .where(records.c.kind == "handler")
-        .order_by(records.c.id)
-    )
-    return [Handler.model_validate(row) for row in rows.scalars()]
+def find_handler(db: Connection, email: str) -> Handler | None:
+    """Return the claims handler with an email address, if there is one."""
+    row = db.execute(
+        select(records.c.record).where(
+            records.c.kind == "handler", records.c.record["email"].as_string() == email
+        )
+    ).scalar_one_or_none()
+    return Handler.model_validate(row) if row else None

@@ -86,6 +86,7 @@ export interface Customer {
 export interface Handler {
   handler_id: string;
   name: string;
+  role: string;
   can_approve_over_limit: boolean;
 }
 

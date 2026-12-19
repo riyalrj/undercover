@@ -12,8 +12,8 @@ from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select, update
 
 from backend.database import claims, steps, work
-from backend.models import Claim, NewDecision, NewStep, NewWork, Step
-from backend.records import CLAIM, approval_limit, claim_row, record, to_claim
+from backend.models import Claim, Handler, NewDecision, NewStep, NewWork, Step
+from backend.records import CLAIM, approval_limit, claim_row, to_claim
 
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
@@ -133,20 +133,17 @@ def pay(db: Connection, claim_id: str, amount: float) -> Claim:
     return save(db, claim_id, status="decided", paid_amount=amount, paid_at=now())
 
 
-def sign_off(db: Connection, claim_id: str, handler_id: str) -> Claim:
+def sign_off(db: Connection, claim_id: str, handler: Handler) -> Claim:
     """Sign off a payout over the limit, which leaves it for the agent to pay."""
     claim = claim_row(db, claim_id, lock=True)
-    handler = record(db, "handler", handler_id)
     if claim["copy_of"]:
         refuse("This is an evaluation's copy of a claim, so it can't be signed off.")
     if claim["status"] != "awaiting_sign_off":
         refuse("This claim isn't waiting for sign-off.")
-    if not handler["can_approve_over_limit"]:
-        refuse(f"{handler['name']} can't sign off payouts over the limit.")
     return save(
         db,
         claim_id,
         status="in_progress",
-        signed_off_by=handler_id,
+        signed_off_by=handler.handler_id,
         signed_off_at=now(),
     )

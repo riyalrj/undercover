@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { accessToken } from "./auth";
 import type {
   Claim,
   ClaimSet,
@@ -27,8 +28,15 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   throw new Error(problem?.detail ?? OFFLINE);
 }
 
-const post = (path: string, body: object) =>
-  request(path, {
+/** Ask for something as the handler who is signed in. */
+async function asHandler(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${await accessToken()}`);
+  return request(path, { ...init, headers });
+}
+
+const post = (path: string, body: object = {}) =>
+  asHandler(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -43,7 +51,7 @@ export const getCustomer = (claimId: string) =>
   request(`/claims/${claimId}/customer`) as Promise<Customer>;
 export const listSteps = (claimId: string) =>
   request(`/claims/${claimId}/steps`) as Promise<Step[]>;
-export const listHandlers = () => request("/handlers") as Promise<Handler[]>;
+export const getMe = () => asHandler("/me") as Promise<Handler>;
 /** Wrapped in an object, so that no dispatch yet differs from not loaded yet. */
 export const getLatestDispatch = async () => ({
   dispatch: (await request("/dispatches/latest")) as Dispatch | null,
@@ -55,10 +63,8 @@ export const getEvaluation = (runId: string) =>
 export const getInstructions = () =>
   request("/instructions") as Promise<Instructions>;
 
-export const signOff = (claimId: string, handlerId: string) =>
-  post(`/claims/${claimId}/sign-off`, {
-    handler_id: handlerId,
-  }) as Promise<Claim>;
+export const signOff = (claimId: string) =>
+  post(`/claims/${claimId}/sign-off`) as Promise<Claim>;
 export const startDispatch = (agents: number) =>
   post("/dispatches", { agents });
 export const startEvaluation = (

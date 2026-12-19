@@ -132,7 +132,6 @@ it("shows the agent's instructions, read only", async () => {
   ).toBeDefined();
   expect(screen.getByText("Repeat claims")).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
-  expect(screen.queryByRole("button")).toBeNull();
   await waitFor(() => {
     expect(document.title).toBe("Agent instructions | UnderCover");
   });

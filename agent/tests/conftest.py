@@ -12,8 +12,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import delete
 
 from agent import api, main, model, service
-from backend import agent_service, database
+from backend import agent_service, database, sign_in
 from backend.main import app
+from backend.models import Handler
 from backend.seed import seed
 
 OUTSIDE = (
@@ -74,6 +75,18 @@ def backend(tmp_path, monkeypatch):
     seed()
     monkeypatch.setattr(api, "client", lambda: TestClient(app))
     monkeypatch.setattr(model, "RETRY_DELAY", 0)
+
+
+@pytest.fixture(autouse=True)
+def dana(monkeypatch):
+    """Sign Dana Whitfield in for what a handler does. The backend tests the sign-in."""
+    handler = Handler(
+        handler_id="HND-01",
+        name="Dana Whitfield",
+        role="Senior Claims Handler",
+        can_approve_over_limit=True,
+    )
+    monkeypatch.setitem(app.dependency_overrides, sign_in.signed_in, lambda: handler)
 
 
 @pytest.fixture(autouse=True)

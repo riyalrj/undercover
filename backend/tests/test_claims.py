@@ -2,10 +2,9 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import count
 
 import pytest
-from sqlalchemy import update
 
 from backend import claims
-from backend.database import connect, records, transaction
+from backend.database import connect
 from backend.records import get_claim
 
 URL = "/api/claims/CLM-1008"
@@ -33,8 +32,8 @@ def pay(client, amount):
     return client.post(f"{URL}/payment", json={"amount": amount})
 
 
-def sign_off(client, handler_id="HND-01"):
-    return client.post(f"{URL}/sign-off", json={"handler_id": handler_id})
+def sign_off(client, headers=None):
+    return client.post(f"{URL}/sign-off", headers=headers)
 
 
 def fail(client, reason="TimeoutError: no reply"):
@@ -252,18 +251,16 @@ def test_sign_off_needs_a_claim_waiting_for_it(client):
     assert_refused(sign_off(client), "isn't waiting")
 
 
-def test_sign_off_needs_a_handler_with_authority(client, agent):
+def test_sign_off_needs_a_handler_with_authority(client, agent, as_marcus):
     start(client)
-    decide(client, "approve", 2240)
-    assert sign_off(client, "HND-99").status_code == 404
-    trainee = {"name": "Priya Raman", "can_approve_over_limit": False}
-    with transaction() as db:
-        db.execute(
-            update(records).where(records.c.id == "HND-03").values(record=trainee)
-        )
-    assert_refused(sign_off(client, "HND-03"), "Priya Raman can't sign off")
-    assert claim(client)["status"] == "awaiting_sign_off"
-    assert claim(client)["payment"] is None
+    held = decide(client, "approve", 2240).json()
+    refused = sign_off(client, as_marcus)
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == (
+        "Marcus Oyelaran can't do this. It needs a handler who can sign off "
+        "payouts over the limit."
+    )
+    assert claim(client) == held
     assert agent.asked == []
 
 

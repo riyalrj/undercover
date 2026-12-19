@@ -11,10 +11,38 @@ import type {
   RunClaim,
 } from "./types";
 
-/** Answer requests from a map of paths to replies. A number is an error status. */
+export const DANA: Handler = {
+  handler_id: "HND-01",
+  name: "Dana Whitfield",
+  role: "Senior Claims Handler",
+  can_approve_over_limit: true,
+};
+export const MARCUS: Handler = {
+  handler_id: "HND-02",
+  name: "Marcus Oyelaran",
+  role: "Claims Handler",
+  can_approve_over_limit: false,
+};
+
+/** What Supabase Auth gives the browser for someone who has signed in. */
+export const SESSION = {
+  access_token: "a token for the backend",
+  refresh_token: "a refresh token",
+  token_type: "bearer",
+  expires_in: 3600,
+  expires_at: 4102444800,
+  user: { id: "a user id", email: "dana.whitfield@undercover.example" },
+};
+export const STORED_SESSION = "sb-supabase-auth-token";
+
+/**
+ * Sign Dana Whitfield in, and answer requests from a map of paths to replies.
+ * A number is an error status.
+ */
 export function stubBackend(replies: Record<string, unknown>) {
+  localStorage.setItem(STORED_SESSION, JSON.stringify(SESSION));
   const backend = vi.fn((path: string) => {
-    const reply = replies[path];
+    const reply = { "/api/me": DANA, ...replies }[path];
     if (reply instanceof Response) return Promise.resolve(reply);
     return Promise.resolve(
       typeof reply === "number"
@@ -155,15 +183,6 @@ export const CUSTOMER: Customer = {
     },
   ],
 };
-
-export const HANDLERS: Handler[] = [
-  {
-    handler_id: "HND-01",
-    name: "Dana Whitfield",
-    can_approve_over_limit: true,
-  },
-  { handler_id: "HND-09", name: "A Trainee", can_approve_over_limit: false },
-];
 
 const MATCHED: EvaluatedClaim = {
   claim_id: "CLM-1101-E4",

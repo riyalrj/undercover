@@ -441,9 +441,3 @@ class NewPayment(BaseModel):
     """The amount to pay."""
 
     amount: Amount
-
-
-class NewSignOff(BaseModel):
-    """The handler who is signing off."""
-
-    handler_id: Text

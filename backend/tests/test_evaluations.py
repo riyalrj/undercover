@@ -185,8 +185,7 @@ def test_a_copy_cannot_be_signed_off(client, evaluation, agent_on):
     run_id = evaluation()
     claim_id = f"CLM-1008-E{run_id}"
     agent_on(run_id, "CLM-1008", "approve", 2240)
-    signature = {"handler_id": "HND-01"}
-    response = client.post(f"/api/claims/{claim_id}/sign-off", json=signature)
+    response = client.post(f"/api/claims/{claim_id}/sign-off")
     assert response.status_code == 409
     assert "can't be signed off" in response.json()["detail"]
     claim = client.get(f"/api/claims/{claim_id}").json()

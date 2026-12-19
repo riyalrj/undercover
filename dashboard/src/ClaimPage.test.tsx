@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { CLAIM, CUSTOMER, HANDLERS, POLICY, stubBackend } from "./testing";
+import { CLAIM, CUSTOMER, MARCUS, POLICY, stubBackend } from "./testing";
 import type { Claim, Decision, Step } from "./types";
 
 const URL = "/api/claims/CLM-1008";
@@ -57,7 +57,6 @@ async function open(claim: Claim, more: Record<string, unknown> = {}) {
     [`${URL}/policy`]: POLICY,
     [`${URL}/customer`]: CUSTOMER,
     [`${URL}/steps`]: [],
-    "/api/handlers": HANDLERS,
     ...more,
   };
   const backend = stubBackend(replies);
@@ -71,10 +70,7 @@ function decision() {
   return within(screen.getByRole("region", { name: "Decision" }));
 }
 
-async function chooseAndSignOff() {
-  fireEvent.change(screen.getByLabelText("Your name"), {
-    target: { value: "HND-01" },
-  });
+async function signOff() {
   fireEvent.click(screen.getByRole("button", { name: "Sign off $2,240.00" }));
   await act(() => vi.advanceTimersByTimeAsync(0));
 }
@@ -106,7 +102,7 @@ it("shows the claim in full", async () => {
 it("says when a claim hasn't been started", async () => {
   await open(CLAIM);
   expect(decision().getByText("No decision yet")).toBeDefined();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(decision().queryByRole("button")).toBeNull();
 });
 
 it("says when a claim will be tried again", async () => {
@@ -128,7 +124,7 @@ it("says when a claim is left for a handler, and why", async () => {
   ).toBeDefined();
   expect(decision().getByRole("status").textContent).toContain("in 2 tries");
   expect(decision().getByText("TimeoutError: no reply")).toBeDefined();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(decision().queryByRole("button")).toBeNull();
 });
 
 it("follows the agent while it works", async () => {
@@ -169,7 +165,7 @@ it.each([
     decision().getByText("2. Trip Cancellation and Interruption"),
   ).toBeDefined();
   expect(decision().queryByText("Payment")).toBeNull();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(decision().queryByRole("button")).toBeNull();
 });
 
 it("shows an approval that isn't paid yet", async () => {
@@ -179,7 +175,7 @@ it("shows an approval that isn't paid yet", async () => {
     outcome: outcome("approve", 420),
   });
   expect(decision().getByText(/^Not paid yet/)).toBeDefined();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(decision().queryByRole("button")).toBeNull();
 });
 
 it("signs off a large payout", async () => {
@@ -187,26 +183,26 @@ it("signs off a large payout", async () => {
   expect(
     decision().getByText("Waiting for sign-off", { selector: "dd" }),
   ).toBeDefined();
-  expect(
-    screen.getAllByRole("option").map((option) => option.textContent),
-  ).toEqual(["Choose your name", "Dana Whitfield"]);
 
   replies[`${URL}/sign-off`] = SIGNED;
   replies[URL] = SIGNED;
-  await chooseAndSignOff();
+  await signOff();
   expect(backend).toHaveBeenCalledWith(
     `${URL}/sign-off`,
-    expect.objectContaining({
-      method: "POST",
-      body: '{"handler_id":"HND-01"}',
-    }),
+    expect.objectContaining({ method: "POST" }),
+  );
+  const [, sent] = backend.mock.calls.find(
+    ([path]) => path === `${URL}/sign-off`,
+  ) as unknown as [string, { headers: Headers }];
+  expect(sent.headers.get("Authorization")).toBe(
+    "Bearer a token for the backend",
   );
   expect(decision().getByText(/^Dana Whitfield, December 18/)).toBeDefined();
   expect(
     decision().getByText("Not paid yet. The agent pays it next."),
   ).toBeDefined();
   expect(screen.getByText("In progress")).toBeDefined();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(decision().queryByRole("button")).toBeNull();
 
   replies[URL] = PAID;
   await act(() => vi.advanceTimersByTimeAsync(1000));
@@ -214,14 +210,12 @@ it("signs off a large payout", async () => {
   expect(screen.getByText("Decided", { selector: ".status" })).toBeDefined();
 });
 
-it("needs a name before it signs off", async () => {
-  const { backend } = await open(AWAITING);
-  fireEvent.click(screen.getByRole("button"));
-  await act(() => vi.advanceTimersByTimeAsync(0));
-  expect(backend).not.toHaveBeenCalledWith(
-    `${URL}/sign-off`,
-    expect.anything(),
-  );
+it("says why a handler can't sign off a large payout", async () => {
+  await open(AWAITING, { "/api/me": MARCUS });
+  expect(
+    decision().getByText(/You can't sign off payouts over the limit/),
+  ).toBeDefined();
+  expect(decision().queryByRole("button")).toBeNull();
 });
 
 it("explains a refused sign-off", async () => {
@@ -230,7 +224,7 @@ it("explains a refused sign-off", async () => {
     { detail: "This claim isn't waiting for sign-off." },
     { status: 409 },
   );
-  await chooseAndSignOff();
+  await signOff();
   expect(screen.getByRole("alert").textContent).toBe(
     "This claim isn't waiting for sign-off.",
   );
