@@ -5,13 +5,19 @@ import { day, label, money } from "./format";
 import { Problem } from "./Problem";
 import { StatusMark } from "./StatusMark";
 import { Steps } from "./Steps";
+import type { Claim } from "./types";
+
+/** A signed-off claim is paid within a few seconds. */
+function isBeingPaid({ sign_off, payment }: Claim) {
+  return sign_off !== null && payment === null;
+}
 
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   const {
     data: claim,
     error,
     refresh,
-  } = useApi(getClaim, { claimId, live: true });
+  } = useApi(getClaim, { claimId, live: true, aboutToChange: isBeingPaid });
   const { data: steps } = useApi(listSteps, { claimId, live: true });
   return (
     <>

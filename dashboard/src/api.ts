@@ -11,6 +11,7 @@ import type {
 } from "./types";
 
 const REFRESH_MS = 2000;
+const SOON_MS = 1000;
 const OFFLINE =
   "Can't reach the claims system. Check that the backend is running. This page will catch up when it is.";
 
@@ -51,10 +52,23 @@ interface Loaded<T> {
   error: string | null;
 }
 
-/** Load something from the backend. Live data is loaded again every two seconds. */
+const never = () => false;
+
+/**
+ * Load something from the backend. Live data is loaded again every two seconds,
+ * or every second while it is about to change.
+ */
 export function useApi<T>(
   load: (claimId: string) => Promise<T>,
-  { live = false, claimId = "" } = {},
+  {
+    live = false,
+    claimId = "",
+    aboutToChange = never,
+  }: {
+    live?: boolean;
+    claimId?: string;
+    aboutToChange?: (data: T) => boolean;
+  } = {},
 ) {
   const [loaded, setLoaded] = useState<Loaded<T>>({ data: null, error: null });
   const [round, setRound] = useState(0);
@@ -63,20 +77,20 @@ export function useApi<T>(
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
 
-    const again = () => {
-      timer = setTimeout(update, REFRESH_MS);
+    const again = (delay: number) => {
+      timer = setTimeout(update, delay);
     };
     const update = () => {
       load(claimId).then(
         (data) => {
           if (stopped) return;
           setLoaded({ data, error: null });
-          if (live) again();
+          if (live) again(aboutToChange(data) ? SOON_MS : REFRESH_MS);
         },
         (error: unknown) => {
           if (stopped) return;
           setLoaded(({ data }) => ({ data, error: (error as Error).message }));
-          again();
+          again(REFRESH_MS);
         },
       );
     };
@@ -86,7 +100,7 @@ export function useApi<T>(
       stopped = true;
       clearTimeout(timer);
     };
-  }, [load, claimId, live, round]);
+  }, [load, claimId, live, aboutToChange, round]);
 
   const refresh = useCallback(() => {
     setRound((count) => count + 1);

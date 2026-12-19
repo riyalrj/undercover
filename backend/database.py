@@ -8,6 +8,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
+from time import monotonic
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -22,14 +24,20 @@ from sqlalchemy import (
     String,
     Table,
     create_engine,
+    event,
     inspect,
     make_url,
 )
+from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.exc import DisconnectionError
+from sqlalchemy.pool import ConnectionPoolEntry
 
 ROOT = Path(__file__).parent.parent
 SCHEMA = "undercover"
 # Supabase's free plan allows 15 at once, across every process.
 MAX_CONNECTIONS = 4
+# A connection left idle for this long may have been closed at the other end.
+IDLE_SECONDS = 30
 
 tables = MetaData()
 
@@ -90,18 +98,44 @@ def address() -> URL:
     return URL.create("sqlite", database=path)
 
 
+def check_idle_connections(engine: Engine) -> None:
+    """Check a connection that has been idle before it is used, and replace a dead one.
+
+    SQLAlchemy's pool_pre_ping checks before every use, and each check takes as long
+    as a query.
+    """
+
+    @event.listens_for(engine, "checkin")
+    def note_the_time(_: DBAPIConnection, entry: ConnectionPoolEntry) -> None:
+        entry.info["last_used"] = monotonic()
+
+    @event.listens_for(engine, "checkout")
+    def check(connection: DBAPIConnection, entry: ConnectionPoolEntry, _: Any) -> None:
+        last_used = entry.info.get("last_used")
+        if last_used is not None and monotonic() - last_used > IDLE_SECONDS:
+            try:
+                engine.dialect.do_ping(connection)
+            except engine.dialect.loaded_dbapi.Error as error:
+                raise DisconnectionError from error
+
+
 @lru_cache(maxsize=1)
 def engine_for(url: URL) -> Engine:
     """Return the engine for a database, with its connections kept open on Supabase."""
     if url.get_backend_name() == "sqlite":
         return create_engine(url, poolclass=NullPool)
-    return create_engine(
+    engine = create_engine(
         url,
         pool_size=MAX_CONNECTIONS,
         max_overflow=0,
-        pool_pre_ping=True,
-        connect_args={"options": f"-c search_path={SCHEMA}"},
+        # Preparing a statement costs a trip, and a reseed would make it out of date.
+        connect_args={
+            "options": f"-c search_path={SCHEMA}",
+            "prepare_threshold": None,
+        },
     )
+    check_idle_connections(engine)
+    return engine
 
 
 def engine() -> Engine:

@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import nullcontext
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
@@ -8,11 +9,17 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 
-from agent import api, main, model
+from agent import api, main, model, service
+from backend import agent_service
 from backend.main import app
 from backend.seed import seed
 
-OUTSIDE = ("DATABASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")
+OUTSIDE = (
+    "DATABASE_URL",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "UNDERCOVER_AGENT",
+)
 
 
 class StubModel(BaseChatModel):
@@ -53,6 +60,25 @@ def checkpointer(monkeypatch):
     saver = InMemorySaver()
     monkeypatch.setattr(main, "progress", lambda: nullcontext(saver))
     return saver
+
+
+@pytest.fixture(autouse=True)
+def stop_the_service(monkeypatch):
+    """Keep the backend from calling a real service. Nobody answers its sign-offs."""
+    nobody = httpx.MockTransport(lambda _: httpx.Response(503))
+    monkeypatch.setattr(
+        agent_service,
+        "client",
+        lambda: httpx.Client(base_url="http://agent", transport=nobody),
+    )
+
+
+@pytest.fixture
+def running_service(monkeypatch):
+    """Answer the backend's calls with the agent's real service."""
+    client = TestClient(service.app)
+    monkeypatch.setattr(agent_service, "client", lambda: TestClient(service.app))
+    return client
 
 
 @pytest.fixture

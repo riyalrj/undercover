@@ -1,6 +1,7 @@
 """The model both agents use, and what happens when a call to it fails."""
 
 import os
+from functools import cache
 
 from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_openai import ChatOpenAI
@@ -14,6 +15,7 @@ RETRIES = 4
 RETRY_DELAY = 4.0
 
 
+@cache
 def chat_model() -> ChatOpenAI:
     """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default."""
     name = os.getenv("MODEL_NAME")

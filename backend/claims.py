@@ -126,18 +126,17 @@ def pay(db: Connection, claim_id: str, amount: float) -> Claim:
 
 
 def sign_off(db: Connection, claim_id: str, handler_id: str) -> Claim:
-    """Sign off a payout over the limit, and pay it."""
+    """Sign off a payout over the limit, which leaves it for the agent to pay."""
     claim = claim_row(db, claim_id, lock=True)
     handler = record(db, "handler", handler_id)
     if claim["status"] != "awaiting_sign_off":
         refuse("This claim isn't waiting for sign-off.")
     if not handler["can_approve_over_limit"]:
         refuse(f"{handler['name']} can't sign off payouts over the limit.")
-    save(
+    return save(
         db,
         claim_id,
         status="in_progress",
         signed_off_by=handler_id,
         signed_off_at=now(),
     )
-    return pay(db, claim_id, claim["payout"])

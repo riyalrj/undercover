@@ -68,10 +68,10 @@ def test_importing_the_agent_leaves_the_environment_alone(monkeypatch, module):
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
-    default = model.chat_model()
+    default = model.chat_model.__wrapped__()
     assert default.model_name == "deepseek/deepseek-v4.1-flash"
     assert default.reasoning_effort == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    chosen = model.chat_model()
+    chosen = model.chat_model.__wrapped__()
     assert chosen.model_name == "openrouter/free"
     assert chosen.reasoning_effort is None

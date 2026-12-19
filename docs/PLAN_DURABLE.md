@@ -194,20 +194,20 @@ And:
 
 As tests:
 
-- [ ] A sign-off records the handler and the time, and the claim is in progress with no payment
-- [ ] The service is called once, after the sign-off is saved. A refused sign-off calls nobody
-- [ ] With the service unreachable, the sign-off succeeds and is kept
-- [ ] From the sign-off to the payment, through the real backend and service with a stub model: the claim is paid once, and the model isn't called again
-- [ ] Asking the service twice pays once. Asking for a claim that nobody has signed off pays nothing
-- [ ] Component tests cover a claim that is signed off and not yet paid
-- [ ] An end-to-end test signs off in the browser, sees the stand-in receive that claim, and sees the page go from in progress to paid
+- [x] A sign-off records the handler and the time, and the claim is in progress with no payment
+- [x] The service is called once, after the sign-off is saved. A refused sign-off calls nobody
+- [x] With the service unreachable, the sign-off succeeds and is kept
+- [x] From the sign-off to the payment, through the real backend and service with a stub model: the claim is paid once, and the model isn't called again
+- [x] Asking the service twice pays once. Asking for a claim that nobody has signed off pays nothing
+- [x] Component tests cover a claim that is signed off and not yet paid
+- [x] An end-to-end test signs off in the browser, sees the stand-in receive that claim, and sees the page go from in progress to paid
 
 And in the running app on Supabase, with scripted replies and the Playwright MCP server:
 
-- [ ] A claim signed off on the dashboard shows as paid within five seconds, with the handler and the time. I'll report the times I measure
-- [ ] Screenshots of the claim page before, during and after, in light and dark, follow `docs/BRAND.md`, and the console has no errors
-- [ ] `npm run e2e` passes while `npm run dev` is running, and nothing reaches the service on port 8002
-- [ ] `npm run check` passes
+- [x] A claim signed off on the dashboard shows as paid within five seconds, with the handler and the time. I'll report the times I measure
+- [x] Screenshots of the claim page before, during and after, in light and dark, follow `docs/BRAND.md`, and the console has no errors
+- [x] `npm run e2e` passes while `npm run dev` is running, and nothing reaches the service on port 8002
+- [x] `npm run check` passes
 
 ## Phase 5: Carrying on after a stop
 

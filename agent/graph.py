@@ -165,6 +165,11 @@ def claim_graph(
     return builder.compile(checkpointer=checkpointer)
 
 
+def check(connection: Connection[Any]) -> None:
+    """Check that a connection still works, in one trip to the database."""
+    connection.execute("SELECT 1")
+
+
 @cache
 def pool() -> ConnectionPool[Connection[Any]]:
     """Connect to the backend's database, and make the checkpointer's tables there."""
@@ -173,10 +178,11 @@ def pool() -> ConnectionPool[Connection[Any]]:
         connection_class=Connection[Any],
         min_size=1,
         max_size=2,
-        check=ConnectionPool.check_connection,
+        check=check,
         kwargs={
             "autocommit": True,
-            "prepare_threshold": 0,
+            # LangGraph suggests 0, which costs a trip the first time for each query.
+            "prepare_threshold": None,
             "row_factory": dict_row,
             "options": "-c search_path=undercover",
         },

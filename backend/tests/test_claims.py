@@ -5,7 +5,8 @@ import pytest
 from sqlalchemy import update
 
 from backend import claims
-from backend.database import records, transaction
+from backend.database import connect, records, transaction
+from backend.records import get_claim
 
 URL = "/api/claims/CLM-1008"
 
@@ -195,11 +196,44 @@ def test_large_payout_is_blocked_until_sign_off(client):
     assert claim(client)["payment"] is None
 
     signed = sign_off(client).json()
-    assert signed["status"] == "decided"
+    assert signed["status"] == "in_progress"
     assert signed["sign_off"]["handler_name"] == "Dana Whitfield"
     assert signed["sign_off"]["signed_off_at"]
-    assert signed["payment"]["amount"] == 2240
-    assert pay(client, 2240).json() == signed
+    assert signed["payment"] is None
+    assert_refused(pay(client, 900), "must be the approved payout, $2,240.00")
+
+    paid = pay(client, 2240).json()
+    assert paid["status"] == "decided"
+    assert paid["sign_off"] == signed["sign_off"]
+    assert paid["payment"]["amount"] == 2240
+    assert pay(client, 2240).json() == paid
+
+
+def test_the_agent_is_told_once_the_sign_off_is_saved(client, agent):
+    def look():
+        with connect() as db:
+            return get_claim(db, "CLM-1008").model_dump()
+
+    agent.look = look
+    start(client)
+    decide(client, "approve", 2240)
+    signed = sign_off(client).json()
+    asked = [("POST", "http://agent/claims/CLM-1008/resume", signed)]
+    assert agent.asked == asked
+    assert_refused(sign_off(client), "isn't waiting")
+    assert agent.asked == asked
+
+
+def test_a_sign_off_stands_when_the_agent_cannot_be_reached(client, agent, caplog):
+    agent.running = False
+    start(client)
+    decide(client, "approve", 2240)
+    response = sign_off(client)
+    assert response.status_code == 200
+    assert claim(client) == response.json()
+    assert caplog.messages == [
+        "CLM-1008 waits for the agent's next run. Nobody is listening."
+    ]
 
 
 def test_sign_off_needs_a_claim_waiting_for_it(client):
@@ -209,7 +243,7 @@ def test_sign_off_needs_a_claim_waiting_for_it(client):
     assert_refused(sign_off(client), "isn't waiting")
 
 
-def test_sign_off_needs_a_handler_with_authority(client):
+def test_sign_off_needs_a_handler_with_authority(client, agent):
     start(client)
     decide(client, "approve", 2240)
     assert sign_off(client, "HND-99").status_code == 404
@@ -221,6 +255,7 @@ def test_sign_off_needs_a_handler_with_authority(client):
     assert_refused(sign_off(client, "HND-03"), "Priya Raman can't sign off")
     assert claim(client)["status"] == "awaiting_sign_off"
     assert claim(client)["payment"] is None
+    assert agent.asked == []
 
 
 @pytest.mark.usefixtures("clock")

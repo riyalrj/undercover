@@ -1,5 +1,21 @@
+import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
 import { agent, queueRow } from "./agent";
+
+/** A stand-in for the agent's service, which notes what the backend asks of it. */
+const asked: string[] = [];
+const service = createServer((request, response) => {
+  asked.push(`${request.method ?? ""} ${request.url ?? ""}`);
+  response.writeHead(202).end();
+});
+
+test.beforeAll(() => {
+  service.listen(8003, "127.0.0.1");
+});
+
+test.afterAll(() => {
+  service.close();
+});
 
 test("a small claim goes straight through", async ({ page, request }) => {
   const work = agent(request, "CLM-1001");
@@ -40,12 +56,16 @@ test("a large claim waits for a handler", async ({ page, request }) => {
   await expect(decision).not.toContainText("Paid $");
 
   await decision.getByLabel("Your name").selectOption("Dana Whitfield");
-  await decision
-    .getByRole("button", { name: "Sign off and pay $2,240.00" })
-    .click();
-  await expect(decision).toContainText("Paid $2,240.00");
+  await decision.getByRole("button", { name: "Sign off $2,240.00" }).click();
   await expect(decision).toContainText("Dana Whitfield");
+  await expect(decision).toContainText("Not paid yet. The agent pays it next.");
+  await expect(page.locator(".status")).toHaveText("In progress");
   await expect(decision.getByRole("button")).toHaveCount(0);
+  await expect.poll(() => asked).toEqual(["POST /claims/CLM-1008/resume"]);
+
+  await work.pay(2240);
+  await expect(decision).toContainText("Paid $2,240.00");
+  await expect(page.locator(".status")).toHaveText("Decided");
 
   const another = await work.pay(900);
   expect(another.status()).toBe(409);

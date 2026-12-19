@@ -3,9 +3,9 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 
-from backend import claims, documents, payout, records, runs
+from backend import agent_service, claims, documents, payout, records, runs
 from backend.database import ROOT, connect, is_empty, transaction
 from backend.models import (
     Claim,
@@ -140,10 +140,14 @@ def pay_claim(claim_id: str, payment: NewPayment) -> Claim:
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
-def sign_off_claim(claim_id: str, sign_off: NewSignOff) -> Claim:
-    """Sign off a payout over the limit and pay it."""
+def sign_off_claim(
+    claim_id: str, sign_off: NewSignOff, background: BackgroundTasks
+) -> Claim:
+    """Sign off a payout over the limit, so that the agent can pay it."""
     with transaction() as db:
-        return claims.sign_off(db, claim_id, sign_off.handler_id)
+        claim = claims.sign_off(db, claim_id, sign_off.handler_id)
+    background.add_task(agent_service.resume, claim_id)
+    return claim
 
 
 @app.get("/api/documents/{document}/sections/{number}", operation_id="get_section")

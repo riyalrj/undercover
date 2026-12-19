@@ -46,7 +46,7 @@ function SignOffForm({
             ))}
         </select>
       </label>
-      <button type="submit">Sign off and pay {money(payout)}</button>
+      <button type="submit">Sign off {money(payout)}</button>
       <Problem message={problem} />
     </form>
   );
@@ -62,7 +62,7 @@ function paymentState({ payment, status }: Claim) {
     return `Paid ${money(payment.amount)}, ${moment(payment.paid_at)}`;
   return status === "awaiting_sign_off"
     ? "Waiting for sign-off"
-    : "Not paid yet";
+    : "Not paid yet. The agent pays it next.";
 }
 
 /** What the page says about a claim with no decision, as a heading and a line. */

@@ -30,12 +30,16 @@ const AWAITING: Claim = {
 };
 const SIGNED: Claim = {
   ...AWAITING,
-  status: "decided",
+  status: "in_progress",
   sign_off: {
     handler_name: "Dana Whitfield",
     signed_off_at: "2026-12-18T11:00:00+00:00",
   },
-  payment: { amount: 2240, paid_at: "2026-12-18T11:00:00+00:00" },
+};
+const PAID: Claim = {
+  ...SIGNED,
+  status: "decided",
+  payment: { amount: 2240, paid_at: "2026-12-18T11:00:04+00:00" },
 };
 
 const FAILED: Step[] = [
@@ -71,9 +75,7 @@ async function chooseAndSignOff() {
   fireEvent.change(screen.getByLabelText("Your name"), {
     target: { value: "HND-01" },
   });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sign off and pay $2,240.00" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Sign off $2,240.00" }));
   await act(() => vi.advanceTimersByTimeAsync(0));
 }
 
@@ -152,7 +154,7 @@ it("follows the agent while it works", async () => {
   expect(screen.getByText('{ "claim_id": "CLM-1008" }')).toBeDefined();
   expect(screen.getByText("Not {json")).toBeDefined();
 
-  replies[URL] = SIGNED;
+  replies[URL] = PAID;
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(decision().getByText("Approved for $2,240.00")).toBeDefined();
 });
@@ -173,10 +175,10 @@ it.each([
 it("shows an approval that isn't paid yet", async () => {
   await open({
     ...CLAIM,
-    status: "decided",
+    status: "in_progress",
     outcome: outcome("approve", 420),
   });
-  expect(decision().getByText("Not paid yet")).toBeDefined();
+  expect(decision().getByText(/^Not paid yet/)).toBeDefined();
   expect(screen.queryByRole("button")).toBeNull();
 });
 
@@ -200,8 +202,16 @@ it("signs off a large payout", async () => {
     }),
   );
   expect(decision().getByText(/^Dana Whitfield, December 18/)).toBeDefined();
-  expect(decision().getByText(/^Paid \$2,240\.00, December 18/)).toBeDefined();
+  expect(
+    decision().getByText("Not paid yet. The agent pays it next."),
+  ).toBeDefined();
+  expect(screen.getByText("In progress")).toBeDefined();
   expect(screen.queryByRole("button")).toBeNull();
+
+  replies[URL] = PAID;
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(decision().getByText(/^Paid \$2,240\.00, December 18/)).toBeDefined();
+  expect(screen.getByText("Decided", { selector: ".status" })).toBeDefined();
 });
 
 it("needs a name before it signs off", async () => {

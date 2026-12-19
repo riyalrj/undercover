@@ -1,6 +1,8 @@
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import agent_service
 from backend.main import app
 from backend.seed import seed
 
@@ -9,6 +11,32 @@ from backend.seed import seed
 def no_supabase(monkeypatch):
     """Keep the tests on SQLite, even if the terminal has a DATABASE_URL."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
+
+
+class AgentService:
+    """Stands in for the agent's service, and notes what it is asked to do."""
+
+    def __init__(self):
+        self.asked = []
+        self.running = True
+        self.look = lambda: None
+
+    def answer(self, request):
+        if not self.running:
+            raise httpx.ConnectError("Nobody is listening.")
+        self.asked.append((request.method, str(request.url), self.look()))
+        return httpx.Response(202)
+
+    def client(self):
+        transport = httpx.MockTransport(self.answer)
+        return httpx.Client(base_url="http://agent", transport=transport)
+
+
+@pytest.fixture(autouse=True)
+def agent(monkeypatch):
+    service = AgentService()
+    monkeypatch.setattr(agent_service, "client", service.client)
+    return service
 
 
 @pytest.fixture
