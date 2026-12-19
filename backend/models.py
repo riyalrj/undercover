@@ -243,11 +243,27 @@ class NewStep(BaseModel):
     detail: str
 
 
+class NewSteps(BaseModel):
+    """What the agent just did, in order."""
+
+    steps: list[NewStep]
+
+
 class Step(NewStep):
     """A step in the agent's work on a claim."""
 
     step_id: int
     created_at: str
+
+
+class NewWork(BaseModel):
+    """A stretch of the agent's work, with what its model call used if it made one."""
+
+    run_id: int | None
+    seconds: Annotated[float, Field(ge=0)]
+    input_tokens: Annotated[int, Field(ge=0)]
+    output_tokens: Annotated[int, Field(ge=0)]
+    cost: Annotated[float, Field(ge=0)]
 
 
 class NewFailure(BaseModel):

@@ -85,7 +85,8 @@ def running_service(monkeypatch):
 def script():
     """Make a stub model from its replies.
 
-    A reply is a tool call as (name, args), a list of them, text or an error.
+    A reply is a tool call as (name, args), a list of them, text, an error or a
+    message that is ready to send.
     """
 
     def make(*replies):
@@ -93,7 +94,7 @@ def script():
         return StubModel(replies=iter(messages), seen=[])
 
     def message(number, reply):
-        if isinstance(reply, BaseException):
+        if isinstance(reply, BaseException | AIMessage):
             return reply
         if isinstance(reply, str):
             return AIMessage(content=reply)

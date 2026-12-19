@@ -41,6 +41,11 @@ def fail(client, reason="TimeoutError: no reply"):
     return client.post(f"{URL}/failure", json={"reason": reason})
 
 
+def add_steps(client, *titles):
+    steps = [{"title": title, "detail": "{}"} for title in titles]
+    assert client.post(f"{URL}/steps", json={"steps": steps}).status_code == 201
+
+
 def claim(client):
     return client.get(URL).json()
 
@@ -65,29 +70,33 @@ def test_start_only_once(client):
 
 def test_steps_are_kept_in_order(client):
     start(client)
-    for title in ("Read the claim", "Read the policy"):
-        step = {"title": title, "detail": "{}"}
-        assert client.post(f"{URL}/steps", json=step).status_code == 201
+    add_steps(client, "Read the claim", "Read the policy")
+    add_steps(client)
+    add_steps(client, "Record the decision")
     steps = client.get(f"{URL}/steps").json()
-    assert [s["title"] for s in steps] == ["Read the claim", "Read the policy"]
+    assert [s["title"] for s in steps] == [
+        "Read the claim",
+        "Read the policy",
+        "Record the decision",
+    ]
 
 
 def test_a_failed_claim_is_tried_again_then_left_for_a_handler(client):
     start(client)
-    client.post(f"{URL}/steps", json={"title": "First try", "detail": ""})
+    add_steps(client, "First try")
     failed = fail(client).json()
     assert (failed["status"], failed["failures"]) == ("waiting", 1)
     assert start(client)["status"] == "in_progress"
-    client.post(f"{URL}/steps", json={"title": "Second try", "detail": ""})
+    add_steps(client, "Second try")
     failed = fail(client, "It finished without a decision.").json()
     assert (failed["status"], failed["failures"]) == ("needs_handler", 2)
     assert failed["outcome"] is None
     steps = client.get(f"{URL}/steps").json()
     assert [(s["title"], s["detail"]) for s in steps] == [
-        ("First try", ""),
+        ("First try", "{}"),
         ("Couldn't finish, so back in the queue", "TimeoutError: no reply"),
         ("Trying again", ""),
-        ("Second try", ""),
+        ("Second try", "{}"),
         ("Couldn't finish, so left for a handler", "It finished without a decision."),
     ]
     assert start(client)["status"] == "in_progress"

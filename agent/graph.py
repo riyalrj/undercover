@@ -34,6 +34,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from agent import api, model
+from agent.meter import Meter
 from agent.tools import TITLES, claim_tools
 
 MAX_MODEL_CALLS = 30
@@ -100,7 +101,7 @@ def after_tools(state: ClaimState) -> str:
 
 
 def claim_graph(
-    claim_id: str, llm: BaseChatModel, checkpointer: BaseCheckpointSaver
+    claim_id: str, llm: BaseChatModel, checkpointer: BaseCheckpointSaver, meter: Meter
 ) -> CompiledStateGraph:
     """Build the graph for one claim."""
     url = f"/api/claims/{claim_id}"
@@ -110,9 +111,8 @@ def claim_graph(
     system_message = SystemMessage(api.get("/api/instructions")["claim"])
 
     def record(messages: list[AnyMessage]) -> None:
-        for message in messages:
-            for step in steps(message):
-                api.post(f"{url}/steps", step)
+        new = [step for message in messages for step in steps(message)]
+        api.post(f"{url}/steps", {"steps": new})
 
     def agent(state: ClaimState) -> dict[str, Any]:
         """Call the model with the conversation so far."""
@@ -120,6 +120,7 @@ def claim_graph(
         if len(calls) >= MAX_MODEL_CALLS:
             raise OutOfCalls(f"No decision after {MAX_MODEL_CALLS} calls to the model.")
         reply = model_with_tools.invoke([system_message, *state["messages"]])
+        meter.record(reply.response_metadata.get("token_usage"))
         record([reply])
         return {"messages": [reply]}
 
@@ -141,7 +142,8 @@ def claim_graph(
         api.post(f"{url}/payment", {"amount": amount})
         handler = state.get("signed_off_by")
         detail = f"After the sign-off by {handler}." if handler else ""
-        api.post(f"{url}/steps", {"title": f"Paid ${amount:,.2f}", "detail": detail})
+        step = {"title": f"Paid ${amount:,.2f}", "detail": detail}
+        api.post(f"{url}/steps", {"steps": [step]})
 
     retry = RetryPolicy(
         max_attempts=model.RETRIES + 1,

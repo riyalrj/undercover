@@ -12,6 +12,7 @@ from langgraph.types import Command
 
 from agent import api, model
 from agent.graph import MAX_MODEL_CALLS, claim_graph, progress
+from agent.meter import Meter
 
 
 def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
@@ -25,7 +26,7 @@ def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
     }
 
 
-def run(claim: dict[str, Any]) -> None:
+def run(claim: dict[str, Any], meter: Meter) -> None:
     """Take a claim as far as it can go: decided, waiting for a sign-off or paid."""
     claim_id, thread_id = claim["claim_id"], claim["thread_id"]
     config: RunnableConfig = {
@@ -36,7 +37,7 @@ def run(claim: dict[str, Any]) -> None:
         "max_concurrency": 1,
     }
     with progress() as checkpointer:
-        graph = claim_graph(claim_id, model.chat_model(), checkpointer)
+        graph = claim_graph(claim_id, model.chat_model(), checkpointer, meter)
         if claim["sign_off"]:
             signed_off_by = claim["sign_off"]["handler_name"]
             step = Command(resume={"handler": signed_off_by})
@@ -80,11 +81,14 @@ def describe(error: Exception) -> str:
 def carry_on(claim: dict[str, Any]) -> str:
     """Work a claim in progress, whatever goes wrong, and say how it ended."""
     problem = "It finished without a decision."
+    meter = Meter(claim["claim_id"], None)
     try:
-        run(claim)
+        run(claim, meter)
     except Exception as error:
         problem = describe(error)
-    return settle(claim["claim_id"], problem)
+    report = settle(claim["claim_id"], problem)
+    meter.record()
+    return report
 
 
 def work(claim_id: str) -> str:

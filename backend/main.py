@@ -21,9 +21,10 @@ from backend.models import (
     NewRun,
     NewSignOff,
     NewStart,
-    NewStep,
+    NewSteps,
     NewSummary,
     NewTodos,
+    NewWork,
     Payout,
     Policy,
     Run,
@@ -103,11 +104,18 @@ def list_steps(claim_id: str) -> list[Step]:
         return claims.list_steps(db, claim_id)
 
 
-@app.post("/api/claims/{claim_id}/steps", operation_id="add_step", status_code=201)
-def add_step(claim_id: str, step: NewStep) -> None:
-    """Add a step to the record of the agent's work on a claim."""
+@app.post("/api/claims/{claim_id}/steps", operation_id="add_steps", status_code=201)
+def add_steps(claim_id: str, new: NewSteps) -> None:
+    """Add steps to the record of the agent's work on a claim."""
     with connect() as db:
-        claims.add_step(db, claim_id, step)
+        claims.add_steps(db, claim_id, new.steps)
+
+
+@app.post("/api/claims/{claim_id}/work", operation_id="record_work", status_code=201)
+def record_work(claim_id: str, work: NewWork) -> None:
+    """Record the time, the tokens and the cost of some of the agent's work."""
+    with connect() as db:
+        claims.record_work(db, claim_id, work)
 
 
 @app.post("/api/claims/{claim_id}/payout", operation_id="work_out_payout")

@@ -68,6 +68,18 @@ steps = Table(
     Column("detail", String, nullable=False),
     Column("created_at", String, nullable=False),
 )
+work = Table(
+    "work",
+    tables,
+    Column("work_id", Integer, primary_key=True),
+    Column("claim_id", String, nullable=False),
+    Column("run_id", Integer),
+    Column("seconds", Float, nullable=False),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Float, nullable=False),
+    Column("created_at", String, nullable=False),
+)
 runs = Table(
     "runs",
     tables,

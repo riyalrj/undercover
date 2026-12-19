@@ -36,6 +36,12 @@ def test_policy_with_add_on(client):
     assert add_on["electronics_per_item_limit"] == 1200
 
 
+def test_policy_without_add_ons(client):
+    policy = client.get("/api/claims/CLM-1001/policy").json()
+    assert policy["plan"]["name"]
+    assert policy["add_ons"] == []
+
+
 def test_customer_has_history_and_no_contact_details(client):
     customer = client.get("/api/claims/CLM-1002/customer").json()
     assert set(customer) == {"name", "customer_since", "previous_claims"}

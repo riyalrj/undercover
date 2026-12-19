@@ -11,8 +11,8 @@ from typing import Any, NoReturn
 from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select, update
 
-from backend.database import claims, steps
-from backend.models import Claim, NewDecision, NewStep, Step
+from backend.database import claims, steps, work
+from backend.models import Claim, NewDecision, NewStep, NewWork, Step
 from backend.records import CLAIM, approval_limit, claim_row, record, to_claim
 
 # A claim that fails this many times is left for a handler.
@@ -45,15 +45,21 @@ def start(db: Connection, claim_id: str, thread_id: str) -> Claim:
     if status not in {"waiting", "needs_handler"}:
         refuse("This claim has already been decided.")
     if claim["failures"]:
-        add_step(db, claim_id, NewStep(title="Trying again", detail=""))
+        add_steps(db, claim_id, [NewStep(title="Trying again", detail="")])
     return save(db, claim_id, status="in_progress", thread_id=thread_id)
 
 
-def add_step(db: Connection, claim_id: str, step: NewStep) -> None:
-    """Add a step to the record of the agent's work."""
-    claim_row(db, claim_id)
-    new = {"claim_id": claim_id, "created_at": now(), **step.model_dump()}
-    db.execute(insert(steps).values(new))
+def add_steps(db: Connection, claim_id: str, new: list[NewStep]) -> None:
+    """Add to the record of the agent's work, in one trip to the database."""
+    if new:
+        at = {"claim_id": claim_id, "created_at": now()}
+        db.execute(insert(steps).values([{**at, **step.model_dump()} for step in new]))
+
+
+def record_work(db: Connection, claim_id: str, new: NewWork) -> None:
+    """Record the time and the cost of a stretch of the agent's work."""
+    stretch = {"claim_id": claim_id, "created_at": now(), **new.model_dump()}
+    db.execute(insert(work).values(stretch))
 
 
 def fail(db: Connection, claim_id: str, reason: str) -> Claim:
@@ -66,7 +72,7 @@ def fail(db: Connection, claim_id: str, reason: str) -> Claim:
         status, title = "waiting", "Couldn't finish, so back in the queue"
     else:
         status, title = "needs_handler", "Couldn't finish, so left for a handler"
-    add_step(db, claim_id, NewStep(title=title, detail=reason))
+    add_steps(db, claim_id, [NewStep(title=title, detail=reason)])
     return save(db, claim_id, status=status, failures=failures)
 
 

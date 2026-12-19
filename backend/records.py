@@ -1,9 +1,9 @@
 """Read the claims and the records behind them."""
 
-from typing import Any
+from typing import Any, NoReturn
 
 from fastapi import HTTPException
-from sqlalchemy import Connection, select
+from sqlalchemy import ColumnElement, Connection, select
 
 from backend.database import claims, records, settings
 from backend.models import (
@@ -27,6 +27,11 @@ CLAIM = (
 )
 
 
+def no_claim(claim_id: str) -> NoReturn:
+    """Say that there is no such claim."""
+    raise HTTPException(404, f"There is no claim {claim_id}.")
+
+
 def claim_row(db: Connection, claim_id: str, *, lock: bool = False) -> dict[str, Any]:
     """Return a claim as filed, with where it stands, or a 404 if there isn't one.
 
@@ -37,7 +42,7 @@ def claim_row(db: Connection, claim_id: str, *, lock: bool = False) -> dict[str,
         query = query.with_for_update(of=claims)
     row = db.execute(query).mappings().one_or_none()
     if row is None:
-        raise HTTPException(404, f"There is no claim {claim_id}.")
+        no_claim(claim_id)
     return {**row["filed"], **row}
 
 
@@ -88,21 +93,36 @@ def get_claim(db: Connection, claim_id: str) -> Claim:
     return to_claim(claim_row(db, claim_id))
 
 
+def behind(claim_id: str, kind: str) -> ColumnElement[bool]:
+    """Match the policy or the customer that a claim names."""
+    named = select(claims.c.filed[f"{kind}_id"].as_string())
+    named = named.where(claims.c.claim_id == claim_id).scalar_subquery()
+    return (records.c.kind == kind) & (records.c.id == named)
+
+
 def get_policy(db: Connection, claim_id: str) -> Policy:
-    """Return the policy a claim is made on."""
-    policy = record(db, "policy", claim_row(db, claim_id)["policy_id"])
+    """Return the policy a claim is made on, with every plan and add-on in one query."""
+    terms = records.c.kind.in_(["plan", "add_on"])
+    rows = db.execute(select(records).where(behind(claim_id, "policy") | terms)).all()
+    policy = next((row.record for row in rows if row.kind == "policy"), None)
+    if policy is None:
+        no_claim(claim_id)
+    by_id = {row.id: row.record for row in rows}
     return Policy.model_validate(
         {
             **policy,
-            "plan": record(db, "plan", policy["plan"]),
-            "add_ons": [record(db, "add_on", add_on) for add_on in policy["add_ons"]],
+            "plan": by_id[policy["plan"]],
+            "add_ons": [by_id[add_on] for add_on in policy["add_ons"]],
         }
     )
 
 
 def get_customer(db: Connection, claim_id: str) -> Customer:
     """Return the customer who made a claim."""
-    customer = record(db, "customer", claim_row(db, claim_id)["customer_id"])
+    query = select(records.c.record).where(behind(claim_id, "customer"))
+    customer = db.execute(query).scalar_one_or_none()
+    if customer is None:
+        no_claim(claim_id)
     return Customer.model_validate(customer)
 
 

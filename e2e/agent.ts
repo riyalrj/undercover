@@ -6,7 +6,7 @@ export function agent(request: APIRequestContext, claimId: string) {
     request.post(`/api/claims/${claimId}/${action}`, { data });
   return {
     start: () => post("start", { thread_id: "end-to-end" }),
-    step: (title: string) => post("steps", { title, detail: "" }),
+    step: (title: string) => post("steps", { steps: [{ title, detail: "" }] }),
     approve: (payout: number) =>
       post("decision", {
         reason: "The wording covers this and the documents support it.",
