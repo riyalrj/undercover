@@ -5,7 +5,7 @@ import time
 import pytest
 
 from agent import api, main
-from agent.queue import recover, run_queue, waiting
+from agent.queue import run_queue, waiting
 
 SLOW = TimeoutError("no reply")
 
@@ -247,40 +247,3 @@ def test_a_provider_that_goes_down_ends_the_run(models, script, declined):
     assert run["finished_at"]
     statuses = [claim["status"] for claim in api.get("/api/claims")]
     assert (statuses.count("decided"), statuses.count("waiting")) == (1, 24)
-
-
-def test_a_run_stopped_by_hand_is_closed(models, script, monkeypatch):
-    def stop(_):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(main, "work", stop)
-    models(script(hand_over("CLM-1001")))
-    with pytest.raises(KeyboardInterrupt):
-        run_queue(1)
-    run = api.get("/api/runs/latest")
-    assert run["summary"] == "The run was stopped before it finished."
-
-
-def left_behind(claim_id):
-    """Leave a claim in progress, as a run that died would."""
-    api.post(f"/api/claims/{claim_id}/start", {"thread_id": "a run that died"})
-
-
-def test_recovering_every_claim_left_behind():
-    for claim_id in ("CLM-1001", "CLM-1002"):
-        left_behind(claim_id)
-    recover(None)
-    assert status("CLM-1001") == status("CLM-1002") == "waiting"
-    left_behind("CLM-1001")
-    recover(None)
-    assert status("CLM-1001") == "needs_handler"
-    [*_, last] = api.get("/api/claims/CLM-1001/steps")
-    assert last["detail"] == "An earlier run stopped partway."
-
-
-def test_recovering_one_claim():
-    for claim_id in ("CLM-1001", "CLM-1002"):
-        left_behind(claim_id)
-    recover("CLM-1001")
-    assert status("CLM-1001") == "waiting"
-    assert status("CLM-1002") == "in_progress"

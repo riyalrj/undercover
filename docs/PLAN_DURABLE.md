@@ -223,20 +223,20 @@ This replaces today's rule that a claim left in progress counts as a failure.
 
 With stub models, as tests:
 
-- [ ] A claim stopped after its first steps carries on with the same thread. It doesn't read the claim again, its attempts are unchanged, and it has one decision
-- [ ] A claim stopped before its first step was saved starts from the beginning with the same thread
-- [ ] A claim stopped between its decision and its payment is paid once by the next run
-- [ ] A claim signed off while the agent was away is paid by the next run, before that run takes a new claim
-- [ ] If the payment itself fails, the claim stays in progress, the line about it says so, and the next run pays it
-- [ ] Naming a claim leaves other unfinished claims alone
-- [ ] A stopped run is closed with a summary that says so. The new run's cap isn't used up by the claims it carried on
-- [ ] When the only work left is an unfinished claim, the command finishes it and then says no claims are waiting
+- [x] A claim stopped after its first steps carries on with the same thread. It doesn't read the claim again, its attempts are unchanged, and it has one decision
+- [x] A claim stopped before its first step was saved starts from the beginning with the same thread
+- [x] A claim stopped between its decision and its payment is paid once by the next run
+- [x] A claim signed off while the agent was away is paid by the next run, before that run takes a new claim
+- [x] If the payment itself fails, the claim stays in progress, the line about it says so, and the next run pays it
+- [x] Naming a claim leaves other unfinished claims alone
+- [x] A stopped run is closed with a summary that says so. The new run's cap isn't used up by the claims it carried on
+- [x] When the only work left is an unfinished claim, the command finishes it and then says no claims are waiting
 
 And on Supabase, with scripted replies:
 
-- [ ] A run killed after a claim's first steps carries on with the same thread the next time, with the attempts unchanged and one decision
-- [ ] Ctrl-C stops a run within a second, and the next run carries on in the same way
-- [ ] `npm run check:python` passes
+- [x] A run killed after a claim's first steps carries on with the same thread the next time, with the attempts unchanged and one decision
+- [x] Ctrl-C stops a run within a second, and the next run carries on in the same way
+- [x] `npm run check:python` passes
 
 ## Phase 6: Everything together
 

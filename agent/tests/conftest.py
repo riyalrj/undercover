@@ -25,7 +25,7 @@ OUTSIDE = (
 class StubModel(BaseChatModel):
     """A chat model that gives scripted replies, or errors, in place of a real one."""
 
-    replies: Iterator[AIMessage | Exception]
+    replies: Iterator[AIMessage | BaseException]
     seen: list = []
 
     @property
@@ -38,7 +38,7 @@ class StubModel(BaseChatModel):
     def _generate(self, messages, *args, **kwargs):
         self.seen.append(messages)
         reply = next(self.replies)
-        if isinstance(reply, Exception):
+        if isinstance(reply, BaseException):
             raise reply
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
@@ -93,7 +93,7 @@ def script():
         return StubModel(replies=iter(messages), seen=[])
 
     def message(number, reply):
-        if isinstance(reply, Exception):
+        if isinstance(reply, BaseException):
             return reply
         if isinstance(reply, str):
             return AIMessage(content=reply)

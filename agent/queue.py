@@ -48,12 +48,19 @@ def waiting() -> list[dict[str, Any]]:
     return [claim for claim in api.get("/api/claims") if claim["status"] == "waiting"]
 
 
-def recover(claim_id: str | None) -> None:
-    """Settle one claim, or any claim, that an earlier run left in progress."""
+def finish_earlier_work() -> None:
+    """Carry on with every claim left in progress, and close a run that was stopped."""
+    reports: list[str] = []
     for claim in api.get("/api/claims"):
-        if claim["status"] == "in_progress" and claim_id in {None, claim["claim_id"]}:
-            report = main.settle(claim["claim_id"], "An earlier run stopped partway.")
-            print(report, flush=True)
+        if claim["status"] == "in_progress":
+            reports.append(main.work(claim["claim_id"]))
+            print(reports[-1], flush=True)
+    run = api.get("/api/runs/latest")
+    if run and not run["finished_at"]:
+        summary = "This run was stopped before it finished."
+        if reports:
+            summary += f" The next run carried on with its work. {'. '.join(reports)}."
+        api.post(f"/api/runs/{run['run_id']}/finish", {"summary": summary})
 
 
 def unfinished(run: Run) -> str:
@@ -146,7 +153,6 @@ def run_queue(max_claims: int) -> str:
         system_prompt=api.get("/api/instructions")["queue"],
         middleware=[model.retries(), finishing_check(run)],
     )
-    summary = "The run was stopped before it finished."
     try:
         result = agent.invoke(
             {"messages": [{"role": "user", "content": "Work the queue."}]},
@@ -159,6 +165,5 @@ def run_queue(max_claims: int) -> str:
         summary = result["messages"][-1].text or "The agent didn't write a summary."
     except Exception as error:
         summary = f"The run stopped early. {main.describe(error)}"
-    finally:
-        api.post(f"/api/runs/{run.run_id}/finish", {"summary": summary})
+    api.post(f"/api/runs/{run.run_id}/finish", {"summary": summary})
     return summary

@@ -1,13 +1,14 @@
 """Work the queue, or one claim: uv run -m agent [CLM-1001] [--max-claims 5]"""
 
 import argparse
+import signal
 import sys
 
 from dotenv import load_dotenv
 
 from agent import api
 from agent.main import work
-from agent.queue import recover, run_queue, waiting
+from agent.queue import finish_earlier_work, run_queue, waiting
 
 
 def main() -> None:
@@ -18,10 +19,11 @@ def main() -> None:
     choice.add_argument("--max-claims", type=int, help="leave the rest waiting")
     options = parser.parse_args()
     try:
-        recover(options.claim_id)
         if options.claim_id:
             print(work(options.claim_id))
-        elif count := len(waiting()):
+            return
+        finish_earlier_work()
+        if count := len(waiting()):
             print(run_queue(min(options.max_claims or count, count)))
         else:
             print("No claims are waiting.")
@@ -31,4 +33,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     load_dotenv(override=True)
+    # Ctrl-C stops the agent at once, where Python would wait for the current claim
+    # to finish. Its progress is saved, so the next run carries on from there.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     main()
