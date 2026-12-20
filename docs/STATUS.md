@@ -1,11 +1,9 @@
 # Status
 
-The pilot in `docs/PLAN.md`, the agent's harness in `docs/PLAN_HARNESS.md`, the durable state in `docs/PLAN_DURABLE.md`, the swarm in `docs/PLAN_SWARM.md` and the improver in `docs/PLAN_IMPROVE.md` are built. All of it is tested with stub models, and on Supabase and Langfuse with scripted replies, with up to 25 claims at once. Those live runs signed in through the tests' stand-in, so the sign-in on Supabase itself is still to check.
+The pilot in `docs/PLAN.md`, the agent's harness in `docs/PLAN_HARNESS.md`, the durable state in `docs/PLAN_DURABLE.md`, the swarm in `docs/PLAN_SWARM.md` and the improver in `docs/PLAN_IMPROVE.md` are built. All of it is tested with stub models, and on Supabase and Langfuse with scripted replies, with up to 25 claims at once. All three handlers can sign in and out on Supabase.
 
 Still to do:
 
-- The setup for the sign-in in the last section of `labs/week2day5.ipynb`: the three handlers as users in Supabase, and `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `HANDLER_PASSWORD` in `.env`. Until then nobody can get past the sign-in page
-- Signing in, out and staying signed in on Supabase, once that is set up
 - The dispatches, evaluations and rounds on the default model, which need credit on the OpenRouter account
 - A full evaluation on the free model. The first one ran out of free requests after one claim of five, so its scores say little
 - A sign-off is paid in 3 to 5 seconds, but took 7 with 25 claims at work, against our target of 5. The database is in Ireland, and each process keeps to 4 connections
@@ -30,7 +28,7 @@ The agent needs the backend running, and `OPENROUTER_API_KEY` and `DATABASE_URL`
 
 A round works up to 150 claims, so don't run one on a free model. It stops at the spending limit on the Settings page. Start one on the Improvement page, which asks before it starts, approves, rejects or stops anything.
 
-Handlers sign in with their email address, such as `dana.whitfield@undercover.example`, and the password in `HANDLER_PASSWORD`. Only Dana Whitfield can sign off payouts over the limit.
+Handlers sign in with their email address, such as `dana.whitfield@undercover.example`, and the password in `HANDLER_PASSWORD`. Only Dana Whitfield can sign off payouts over the limit. The last section of `labs/week2day5.ipynb` says how to add them as users in Supabase.
 
 `npm run dev` needs a `.env` file with `OPENROUTER_API_KEY`, `DATABASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, and uses the Supabase database in its `DATABASE_URL`. Our tables are in the schema `undercover`, made the first time the backend starts. Without `DATABASE_URL`, the database is the SQLite file `undercover.db` at the repo root, which `uv run -m backend.seed` resets. The tests always use SQLite files of their own. The API is described at http://127.0.0.1:8000/docs.
 

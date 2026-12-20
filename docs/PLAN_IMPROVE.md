@@ -166,7 +166,7 @@ As tests:
 
 In the running app, once your setup is done:
 
-- [ ] Each of the three handlers signs in and out on Supabase, and stays signed in after the page is reloaded
+- [x] Each of the three handlers signs in and out on Supabase, and stays signed in after the page is reloaded
 
 ## Phase 2: Versions of the configuration, and the settings
 
@@ -291,7 +291,7 @@ Limits, stops and restarts:
 - [x] I take screenshots of every page in light and dark. A fresh subagent reviews them once as a senior product designer, as the brief asks, and I fix what it finds
 - [x] The documents match the product
 
-On Supabase, with the real sign-in and Langfuse, after one `npm run seed`. **The replies of the claim agent, the improver and the judge are scripted,** so this costs nothing and its scores mean nothing. I ran these with the tests' stand-in for the sign-in, as the real one isn't set up yet. The backend checked its signed tokens the same way. The sign-in on Supabase itself is the line still unticked in phase 1:
+On Supabase, with the real sign-in and Langfuse, after one `npm run seed`. **The replies of the claim agent, the improver and the judge are scripted,** so this costs nothing and its scores mean nothing. I ran these with the tests' stand-in for the sign-in, as the real one wasn't set up yet. The backend checked its signed tokens the same way. The sign-in on Supabase itself was checked afterwards, as phase 1 says:
 
 - [x] As Dana, two rounds run from the Improvement page. I reject the first proposal with a reason and approve the next, and approve the rest. The page follows each round as it happens
 - [x] Afterwards the rounds show the scores before and after, the verdict and the cost, and the Configuration page shows the versions and their diffs
