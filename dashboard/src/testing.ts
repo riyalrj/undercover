@@ -10,6 +10,7 @@ import type {
   Handler,
   Policy,
   RunClaim,
+  Scores,
   Settings,
 } from "./types";
 
@@ -219,6 +220,16 @@ const MATCHED: EvaluatedClaim = {
   cost: 0.0031,
 };
 
+export const SCORES: Scores = {
+  decision_accuracy: 0.5,
+  accuracy: 0.25,
+  grade: 1.0666,
+  cost_of_mistakes: 1575.5,
+  straight_through_rate: 0.75,
+  model_cost_per_claim: 0.00312,
+  seconds_per_claim: 24.6,
+};
+
 /** An evaluation with a claim that matches, two misses and one with no decision. */
 export const EVALUATION: Evaluation = {
   run_id: 4,
@@ -226,6 +237,7 @@ export const EVALUATION: Evaluation = {
   claim_set: "held_out",
   tiny: true,
   agents: 5,
+  round_id: null,
   version: 1,
   model: "openai/gpt-6-luna",
   reasoning_effort: "low",
@@ -235,15 +247,7 @@ export const EVALUATION: Evaluation = {
   claims_worked: 4,
   claims_in_total: 4,
   judge_cost: 0.0002,
-  scores: {
-    decision_accuracy: 0.5,
-    accuracy: 0.25,
-    grade: 1.0666,
-    cost_of_mistakes: 1575.5,
-    straight_through_rate: 0.75,
-    model_cost_per_claim: 0.00312,
-    seconds_per_claim: 24.6,
-  },
+  scores: SCORES,
   claims: [
     MATCHED,
     {
@@ -322,6 +326,7 @@ export const VERSION_1: Configuration = {
   proposed_by: "Our team",
   approved_by: null,
   created_at: "2026-12-19T10:00:00+00:00",
+  held_out: null,
   instructions: "# Working a claim\n\nCheck the dates.\n",
   contents: "\n## Contents\n\n### The claims manual\n\n9. Repeat claims",
   before: null,

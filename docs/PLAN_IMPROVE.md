@@ -267,12 +267,12 @@ Limits, stops and restarts:
 
 **Success criteria**
 
-- [ ] Component tests cover every stage, a round with no version tried, one that failed, the page before any round, and the page as Marcus sees it
-- [ ] Component tests cover approving, rejecting without and with a reason, and a refusal from the service, which the page shows
-- [ ] An end-to-end test plays a round through the API. The handler approves the change in the browser, the stand-in for the service receives the approval with Dana's name, and the page follows to the verdict and the new version
-- [ ] The charts can be read without color: each point is labeled, and the same numbers are in the table of rounds
-- [ ] The dialogs work from the keyboard: focus goes in, Escape closes, and focus returns to the button
-- [ ] `npm run check` passes
+- [x] Component tests cover every stage, a round with no version tried, one that failed, the page before any round, and the page as Marcus sees it
+- [x] Component tests cover approving, rejecting without and with a reason, and a refusal from the service, which the page shows
+- [x] An end-to-end test plays a round through the API. The handler approves the change in the browser, the stand-in for the service receives the approval with Dana's name, and the page follows to the verdict and the new version
+- [x] The charts can be read without color: each point is labeled, and the same numbers are in the table of rounds
+- [x] The dialogs work from the keyboard: focus goes in, Escape closes, and focus returns to the button
+- [x] `npm run check` passes
 
 ## Phase 6: The look of the whole dashboard, the documents and the live runs
 

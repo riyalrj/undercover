@@ -6,10 +6,12 @@ import {
   listConfigurations,
   useApi,
 } from "./api";
+import { Change } from "./Change";
 import { Diff } from "./Diff";
 import { Fact } from "./Fact";
-import { moment } from "./format";
+import { averageGrade, moment, percent } from "./format";
 import { Loading } from "./Loading";
+import { MEASURES } from "./measures";
 import { PageHeader } from "./PageHeader";
 import { Problem } from "./Problem";
 import type { Configuration, ConfigurationSummary } from "./types";
@@ -32,7 +34,7 @@ function Instructions({ version }: Readonly<{ version: Configuration }>) {
 }
 
 function Facts({ version }: Readonly<{ version: ConfigurationSummary }>) {
-  const { approved_by } = version;
+  const { approved_by, held_out } = version;
   return (
     <dl className="facts">
       <Fact name="Status" value={<VersionMark status={version.status} />} />
@@ -41,6 +43,10 @@ function Facts({ version }: Readonly<{ version: ConfigurationSummary }>) {
       <Fact name="Proposed by" value={version.proposed_by} />
       {approved_by && <Fact name="Approved by" value={approved_by} />}
       <Fact name="Made" value={moment(version.created_at)} />
+      {held_out &&
+        MEASURES.map(([name, write]) => (
+          <Fact key={name} name={`Held-out: ${name}`} value={write(held_out)} />
+        ))}
     </dl>
   );
 }
@@ -57,6 +63,12 @@ function Versions({
             <th scope="col">Status</th>
             <th scope="col">Model and effort</th>
             <th scope="col">Reason</th>
+            <th scope="col" className="amount">
+              Held-out accuracy
+            </th>
+            <th scope="col" className="amount">
+              Held-out grade
+            </th>
             <th scope="col">Approved by</th>
           </tr>
         </thead>
@@ -74,6 +86,12 @@ function Versions({
                 {version.model}, {version.reasoning_effort}
               </td>
               <td className="summary">{version.reason}</td>
+              <td className="amount" data-label="Held-out accuracy">
+                {version.held_out && percent(version.held_out.accuracy)}
+              </td>
+              <td className="amount" data-label="Held-out grade">
+                {version.held_out && averageGrade(version.held_out.grade)}
+              </td>
               <td data-label="Approved by">{version.approved_by}</td>
             </tr>
           ))}
@@ -123,15 +141,6 @@ export function ConfigurationPage() {
       {versions && <Versions versions={versions} />}
       {current && <Current id={String(current.version)} />}
     </>
-  );
-}
-
-function Change({ name, before, after }: Readonly<Record<string, string>>) {
-  return (
-    <Fact
-      name={name}
-      value={before === after ? after : `${before} to ${after}`}
-    />
   );
 }
 

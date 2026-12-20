@@ -4,16 +4,18 @@ import type { APIRequestContext, Page } from "@playwright/test";
 export function agent(request: APIRequestContext, claimId: string) {
   const post = (action: string, data: object) =>
     request.post(`/api/claims/${claimId}/${action}`, { data });
+  const decide = (decision: string, payout: number) =>
+    post("decision", {
+      reason: "The wording covers this and the documents support it.",
+      policy_section: "10. How we work out your payment",
+      decision,
+      payout,
+    });
   return {
     start: () => post("start", { thread_id: "end-to-end" }),
     step: (title: string) => post("steps", { steps: [{ title, detail: "" }] }),
-    approve: (payout: number) =>
-      post("decision", {
-        reason: "The wording covers this and the documents support it.",
-        policy_section: "10. How we work out your payment",
-        decision: "approve",
-        payout,
-      }),
+    decide,
+    approve: (payout: number) => decide("approve", payout),
     pay: (amount: number) => post("payment", { amount }),
     fail: (reason: string) => post("failure", { reason }),
     spend: (run_id: number, cost: number) =>

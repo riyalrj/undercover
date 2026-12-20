@@ -13,6 +13,9 @@ import type {
   Handler,
   NewSettings,
   Policy,
+  Recipe,
+  Round,
+  RoundSummary,
   Settings,
   Step,
 } from "./types";
@@ -68,6 +71,10 @@ export const listConfigurations = () =>
 export const getConfiguration = (version: string) =>
   request(`/configurations/${version}`) as Promise<Configuration>;
 export const getSettings = () => request("/settings") as Promise<Settings>;
+export const listRecipes = () => request("/recipes") as Promise<Recipe[]>;
+export const listRounds = () => request("/rounds") as Promise<RoundSummary[]>;
+export const getRound = (roundId: string) =>
+  request(`/rounds/${roundId}`) as Promise<Round>;
 
 export const signOff = (claimId: string) =>
   send("POST", `/claims/${claimId}/sign-off`) as Promise<Claim>;
@@ -80,6 +87,20 @@ export const startEvaluation = (
 ) => send("POST", "/evaluations", { agents, claim_set: claimSet, tiny });
 export const changeSettings = (settings: NewSettings) =>
   send("PUT", "/settings", settings);
+export const startRound = () => send("POST", "/rounds");
+export const stopRound = (roundId: number) =>
+  send("POST", `/rounds/${String(roundId)}/stop`);
+export const answerProposal = (
+  roundId: number,
+  number: number,
+  decision: "approve" | "reject",
+  reason: string,
+) =>
+  send("POST", `/rounds/${String(roundId)}/approval`, {
+    number,
+    decision,
+    reason,
+  });
 
 interface Loaded<T> {
   data: T | null;

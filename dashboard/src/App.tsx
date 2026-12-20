@@ -5,8 +5,11 @@ import { ClaimPage } from "./ClaimPage";
 import { ConfigurationPage, VersionPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { HandlerContext } from "./handler";
+import { ImprovementPage } from "./ImprovementPage";
 import { Problem } from "./Problem";
 import { Queue } from "./Queue";
+import { RecipePage } from "./RecipePages";
+import { RoundPage } from "./RoundPage";
 import { Scoreboard } from "./Scoreboard";
 import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
@@ -25,6 +28,9 @@ function page(hash: string) {
   if (name === "scoreboard") return <Scoreboard />;
   if (name === "evaluations" && id)
     return <EvaluationPage key={id} runId={id} />;
+  if (name === "improvement") return <ImprovementPage />;
+  if (name === "rounds" && id) return <RoundPage key={id} id={id} />;
+  if (name === "recipes" && id) return <RecipePage key={id} id={id} />;
   if (name === "configuration")
     return id ? <VersionPage key={id} id={id} /> : <ConfigurationPage />;
   if (name === "settings") return <SettingsPage />;
@@ -34,6 +40,7 @@ function page(hash: string) {
 const LINKS = [
   ["#/", "Queue"],
   ["#/scoreboard", "Scoreboard"],
+  ["#/improvement", "Improvement"],
   ["#/configuration", "Configuration"],
   ["#/settings", "Settings"],
 ];
@@ -42,6 +49,7 @@ const LINKS = [
 function section(hash: string) {
   if (/^#\/(?:evaluations|claims\/[\w-]+-E\d+$)/.test(hash))
     return "#/scoreboard";
+  if (/^#\/(?:rounds|recipes)/.test(hash)) return "#/improvement";
   const [, ...others] = LINKS.map(([href]) => href);
   return others.find((href) => hash.startsWith(href)) ?? "#/";
 }

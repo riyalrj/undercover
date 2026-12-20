@@ -57,6 +57,8 @@ function Row({ evaluation }: Readonly<{ evaluation: EvaluationSummary }>) {
         <span className="note">
           Version {evaluation.version}, {evaluation.model}, reasoning effort{" "}
           {evaluation.reasoning_effort}, {evaluation.agents} at once
+          {evaluation.round_id !== null &&
+            `, in round ${String(evaluation.round_id)}`}
         </span>
         {warning && <span className="note miss">{warning}</span>}
       </th>

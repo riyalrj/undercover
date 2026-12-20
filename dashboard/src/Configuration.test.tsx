@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { SETTINGS, VERSION_1, VERSION_2, stubBackend } from "./testing";
+import { AFTER } from "./testingRounds";
 
 async function settle() {
   await act(() => vi.advanceTimersByTimeAsync(0));
@@ -10,7 +11,7 @@ async function settle() {
 async function open(hash: string, replies: Record<string, unknown> = {}) {
   window.location.hash = hash;
   stubBackend({
-    "/api/configurations": [VERSION_2, VERSION_1],
+    "/api/configurations": [{ ...VERSION_2, held_out: AFTER }, VERSION_1],
     "/api/configurations/1": VERSION_1,
     "/api/configurations/2": VERSION_2,
     "/api/settings": SETTINGS,
@@ -49,6 +50,8 @@ it("lists every version, and shows the current one in full", async () => {
     "Current",
     "openai/gpt-6-luna, medium",
     "It approved a claim that was filed too late.",
+    "80%",
+    "1.50 of 3",
     "Dana Whitfield",
   ]);
   expect(rowOf("Version 1").slice(0, 2)).toEqual([
@@ -75,7 +78,7 @@ it("shows what a version changed, and which one it was made from", async () => {
   ).toBeDefined();
   const changed = screen.getByRole("region", { name: "What it changed" });
   const facts = [...changed.querySelectorAll("dd")].map((dd) => dd.textContent);
-  expect(facts).toEqual(["openai/gpt-6-luna", "low to medium"]);
+  expect(facts).toEqual(["openai/gpt-6-luna, as before", "low to medium"]);
   const lines = within(changed).getAllByRole("listitem");
   expect(lines.map((line) => line.textContent)).toEqual([
     "# Working a claim",
@@ -88,6 +91,14 @@ it("shows what a version changed, and which one it was made from", async () => {
     "dates.",
     "filing date.",
   ]);
+});
+
+it("shows how a version scored on the held-out claims", async () => {
+  await open("#/configuration/2", {
+    "/api/configurations/2": { ...VERSION_2, held_out: AFTER },
+  });
+  const facts = screen.getByText("Held-out: Average grade");
+  expect(facts.nextElementSibling?.textContent).toBe("1.50 of 3");
 });
 
 it("shows the first version, which changed nothing", async () => {

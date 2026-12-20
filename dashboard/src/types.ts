@@ -148,6 +148,7 @@ export interface EvaluationSummary {
   claim_set: ClaimSet;
   tiny: boolean;
   agents: number;
+  round_id: number | null;
   version: number;
   model: string;
   reasoning_effort: string;
@@ -202,6 +203,8 @@ export interface ConfigurationSummary {
   proposed_by: string;
   approved_by: string | null;
   created_at: string;
+  /** The averages over the held-out evaluations that rounds ran on it. */
+  held_out: Scores | null;
 }
 
 export interface DiffLine {
@@ -232,14 +235,95 @@ export interface NewSettings {
   agents: number;
 }
 
-export interface Settings extends NewSettings {
-  changed_at: string;
-  changed_by: string | null;
+export interface RoundSettings extends NewSettings {
   models: {
     model: string;
     reasoning_efforts: string[];
     input_price: number;
     output_price: number;
   }[];
+}
+
+export interface Settings extends RoundSettings {
+  changed_at: string;
+  changed_by: string | null;
   model_name: string | null;
+}
+
+export interface Recipe {
+  version: number;
+  current: boolean;
+  recipe: string;
+  reason: string;
+  proposed_by: string;
+  approved_by: string | null;
+  created_at: string;
+  changes: DiffLine[];
+}
+
+export type Stage =
+  | "first_evaluations"
+  | "improving"
+  | "change_waiting"
+  | "evaluations"
+  | "verdict"
+  | "recipe_waiting"
+  | "finished"
+  | "stopped";
+export type ProposalKind = "change" | "recipe";
+
+export interface Review {
+  kind: ProposalKind;
+  proposed_reason: string;
+  decision: "approve" | "reject";
+  reason: string;
+  handler_name: string;
+  reviewed_at: string;
+}
+
+export interface RoundSummary {
+  round_id: number;
+  stage: Stage;
+  recipe_version: number;
+  based_on: number;
+  version: number | null;
+  model: string | null;
+  reasoning_effort: string | null;
+  reason: string | null;
+  held_out_before: Scores | null;
+  held_out_after: Scores | null;
+  kept: boolean | null;
+  why: string | null;
+  cost: number;
+  spending_limit: number;
+  started_by: string;
+  started_at: string;
+  stopped_by: string | null;
+  ended_at: string | null;
+  problem: string | null;
+  reviews: Review[];
+}
+
+export interface Proposal {
+  /** Guards against an answer to a proposal that the handler hasn't seen. */
+  number: number;
+  kind: ProposalKind;
+  text: string;
+  reason: string;
+  model: string | null;
+  model_before: string | null;
+  reasoning_effort: string | null;
+  reasoning_effort_before: string | null;
+  changes: DiffLine[];
+}
+
+export interface Round extends RoundSummary {
+  settings: RoundSettings;
+  evaluation: {
+    run_id: number;
+    number: number;
+    claims_worked: number;
+    claims_in_total: number;
+  } | null;
+  proposal: Proposal | null;
 }

@@ -32,6 +32,16 @@ function Facts({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
         value={`${String(evaluation.claims_worked)} of ${String(evaluation.claims_in_total)}`}
       />
       <Fact name="Claim agents at once" value={evaluation.agents} />
+      {evaluation.round_id !== null && (
+        <Fact
+          name="Part of"
+          value={
+            <a href={`#/rounds/${String(evaluation.round_id)}`}>
+              Round {evaluation.round_id}
+            </a>
+          }
+        />
+      )}
       <Fact name="Version" value={evaluation.version} />
       <Fact name="Model" value={evaluation.model} />
       <Fact name="Reasoning effort" value={evaluation.reasoning_effort} />

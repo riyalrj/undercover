@@ -46,6 +46,7 @@ export const FOR_THE_IMPROVER: [Field, string][] = [
     "How many claims an evaluation in a round works at the same time.",
   ],
 ];
+export const OBJECTIVES = FOR_THE_IMPROVER.map(([field]) => field).slice(0, 2);
 const MEASURES = [
   ["accuracy", "Accuracy", "points"],
   ["grade", "Average grade", "part"],
@@ -91,9 +92,11 @@ export function fromForm(settings: NewSettings, form: FormData) {
   return typed;
 }
 
-function write(value: number, unit: Field["unit"]) {
-  if (unit === "dollars") return money(value);
-  const { after } = UNITS[unit];
+/** Write a setting with its unit, such as "60%". */
+export function written(settings: NewSettings, field: Field) {
+  const value = read(settings, field);
+  if (field.unit === "dollars") return money(value);
+  const { after } = UNITS[field.unit];
   return `${String(value)}${after === "%" ? "" : " "}${after}`;
 }
 
@@ -103,7 +106,7 @@ export function differences(before: NewSettings, after: NewSettings) {
     (field) => read(before, field) !== read(after, field),
   ).map((field) => ({
     label: field.label,
-    from: write(read(before, field), field.unit),
-    to: write(read(after, field), field.unit),
+    from: written(before, field),
+    to: written(after, field),
   }));
 }

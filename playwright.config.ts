@@ -7,6 +7,9 @@ const AGENT_URL = "http://127.0.0.1:8003";
 const AUTH_URL = "http://127.0.0.1:8004";
 const JUDGE_URL = "http://127.0.0.1:8005";
 
+// A round makes a new version the current one, so it waits for the other tests.
+const ROUND = "round.spec.ts";
+
 // The tests change claims, so they run on their own ports with their own database.
 // An empty DATABASE_URL keeps them off Supabase, even if the terminal has one.
 export default defineConfig({
@@ -18,7 +21,14 @@ export default defineConfig({
     { name: "sign in", testMatch: "*.setup.ts" },
     {
       name: "dashboard",
+      testIgnore: ROUND,
       dependencies: ["sign in"],
+      use: { storageState: DANA_SIGNED_IN },
+    },
+    {
+      name: "a round",
+      testMatch: ROUND,
+      dependencies: ["dashboard"],
       use: { storageState: DANA_SIGNED_IN },
     },
   ],

@@ -1,12 +1,6 @@
 import { Mark } from "./Mark";
 import type { VersionStatus } from "./types";
-
-const VERSION_LABELS: Record<VersionStatus, string> = {
-  current: "Current",
-  in_test: "Being tested",
-  replaced: "Replaced",
-  rolled_back: "Rolled back",
-};
+import { VERSION_LABELS } from "./versions";
 
 /** What became of a version, as a color and a word. */
 export function VersionMark({ status }: Readonly<{ status: VersionStatus }>) {
