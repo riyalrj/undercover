@@ -160,10 +160,11 @@ def test_a_dispatch_and_an_evaluation_never_run_together(
         "dispatches": {"agents": 2},
         "evaluations": {"agents": 2, "claim_set": "evaluation", "tiny": False},
     }
+    busy = {"dispatches": "a dispatch", "evaluations": "an evaluation"}
     team(other=lambda: blocked.llm)
     dashboard.post(f"/api/{first}", settings[first])
     blocked.started.wait(10)
-    with pytest.raises(api.Refused, match="working through an evaluation"):
+    with pytest.raises(api.Refused, match=f"working through {busy[first]}"):
         dashboard.post(f"/api/{second}", settings[second])
     blocked.carry_on.set()
     wait()

@@ -121,6 +121,16 @@ def stop_the_service(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def keep_testing(monkeypatch):
+    """Fail if the service ends the process, which would look as if the tests passed."""
+
+    def refuse(_):
+        raise AssertionError("The service stopped while a run was still going.")
+
+    monkeypatch.setattr(service.os, "_exit", refuse)
+
+
 @pytest.fixture
 def running_service(monkeypatch):
     """Answer the backend's calls with the agent's real service."""
