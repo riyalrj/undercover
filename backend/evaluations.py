@@ -1,13 +1,15 @@
 """Evaluations: the agent works copies of claims that our handlers have decided."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import Connection, RowMapping, insert, select
 
-from backend.database import answers, claims, held_out_claims, runs
+from backend.database import answers, claims, grades, held_out_claims, runs
 from backend.models import (
+    ClaimGrade,
     EvaluatedClaim,
     Evaluation,
     EvaluationSummary,
@@ -43,16 +45,53 @@ def record_evaluation(db: Connection, new: StartEvaluation) -> int:
     return run_id
 
 
+# Match a claim in an evaluation with the handler's answer to it.
+ANSWER = (answers.c.claim_set == runs.c.claim_set) & (
+    answers.c.claim_id == claims.c.copy_of
+)
+
+
+def to_grade(db: Connection, run_id: int) -> Sequence[RowMapping]:
+    """Return the explanations to grade, if this is an evaluation that is running."""
+    query = (
+        select(
+            claims.c.claim_id,
+            claims.c.decision,
+            claims.c.reason,
+            claims.c.policy_section,
+            answers.c.decision.label("handler_decision"),
+            answers.c.reason.label("handler_reason"),
+            answers.c.reference.label("handler_reference"),
+        )
+        .join(runs, runs.c.run_id == claims.c.evaluation_id)
+        .join(answers, ANSWER)
+        .where(runs.c.run_id == run_id, runs.c.status == "running")
+    )
+    return db.execute(query).mappings().all()
+
+
+def save_grades(db: Connection, graded: dict[str, ClaimGrade]) -> None:
+    """Save the judge's grades by claim id."""
+    rows = [
+        {"claim_id": claim_id, **grade.model_dump()}
+        for claim_id, grade in graded.items()
+    ]
+    if rows:
+        db.execute(insert(grades), rows)
+
+
 def evaluated(row: RowMapping) -> EvaluatedClaim:
     """Compare a claim with its answer, once it is decided or its evaluation is over."""
-    correct = cost = None
+    correct = cost = grade = None
     if row["decision"] or row["run_status"] == "finished":
         pair = (
             answer(row["decision"], row["payout"]),
             Answer(row["handler_decision"], row["handler_payout"]),
         )
         correct, cost = is_right(*pair), cost_of_mistake(*pair)
-    return EvaluatedClaim(**row, correct=correct, cost_of_mistake=cost)
+    if row["letter"]:
+        grade = ClaimGrade.model_validate({**row, "cost": row["judge_cost"]})
+    return EvaluatedClaim(**row, correct=correct, cost_of_mistake=cost, grade=grade)
 
 
 def to_evaluation(run: RowMapping, worked: list[EvaluatedClaim]) -> Evaluation:
@@ -65,6 +104,7 @@ def to_evaluation(run: RowMapping, worked: list[EvaluatedClaim]) -> Evaluation:
             claim.status not in {"waiting", "in_progress"} for claim in worked
         ),
         claims_in_total=len(worked),
+        judge_cost=sum(claim.grade.cost for claim in worked if claim.grade),
         scores=score(worked) if run["status"] == "finished" else None,
     )
 
@@ -89,13 +129,15 @@ def read(db: Connection, *only: Any) -> list[Evaluation]:
             SPENT.c.started_at,
             SPENT.c.seconds,
             SPENT.c.cost,
+            grades.c.letter,
+            grades.c.score,
+            grades.c.same_grounds,
+            grades.c.same_section,
+            grades.c.cost.label("judge_cost"),
         )
         .join(claims, claims.c.evaluation_id == runs.c.run_id)
-        .join(
-            answers,
-            (answers.c.claim_set == runs.c.claim_set)
-            & (answers.c.claim_id == claims.c.copy_of),
-        )
+        .join(answers, ANSWER)
+        .outerjoin(grades, grades.c.claim_id == claims.c.claim_id)
         .outerjoin(
             SPENT,
             (SPENT.c.run_id == runs.c.run_id) & (SPENT.c.claim_id == claims.c.claim_id),

@@ -11,7 +11,7 @@ import {
 import { MEASURES, shortfall } from "./measures";
 import { Problem } from "./Problem";
 import { StatusMark } from "./StatusMark";
-import type { Decision, EvaluatedClaim, Evaluation } from "./types";
+import type { ClaimGrade, Decision, EvaluatedClaim, Evaluation } from "./types";
 
 function Facts({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
   const { scores, seconds } = evaluation;
@@ -21,6 +21,9 @@ function Facts({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
         MEASURES.map(([name, read]) => (
           <Fact key={name} name={name} value={read(scores)} />
         ))}
+      {scores && (
+        <Fact name="Judge's cost" value={cost(evaluation.judge_cost)} />
+      )}
       {seconds !== null && (
         <Fact name="Time for the run" value={duration(seconds)} />
       )}
@@ -54,6 +57,18 @@ function Result({ claim }: Readonly<{ claim: EvaluatedClaim }>) {
   );
 }
 
+/** Show the judge's grade, and whether the agent's grounds were the handler's. */
+function Graded({ grade }: Readonly<{ grade: ClaimGrade }>) {
+  const yesOrNo = (likely: number) => (likely >= 0.5 ? "yes" : "no");
+  return (
+    <>
+      {grade.letter}
+      <span className="note">Same grounds: {yesOrNo(grade.same_grounds)}</span>
+      <span className="note">Same section: {yesOrNo(grade.same_section)}</span>
+    </>
+  );
+}
+
 function Answer({
   by,
   decision,
@@ -69,7 +84,10 @@ function Answer({
   );
 }
 
-function Row({ claim }: Readonly<{ claim: EvaluatedClaim }>) {
+function Row({
+  claim,
+  over,
+}: Readonly<{ claim: EvaluatedClaim; over: boolean }>) {
   const missed = claim.correct === false;
   return (
     <tr>
@@ -89,6 +107,10 @@ function Row({ claim }: Readonly<{ claim: EvaluatedClaim }>) {
         decision={claim.handler_decision}
         payout={claim.handler_payout}
       />
+      <td className="grade" data-label="Grade">
+        {claim.grade && <Graded grade={claim.grade} />}
+        {!claim.grade && over && "Not graded"}
+      </td>
       <td className="amount" data-label="Cost of the mistake">
         {claim.cost_of_mistake ? money(claim.cost_of_mistake) : ""}
       </td>
@@ -102,7 +124,10 @@ function Row({ claim }: Readonly<{ claim: EvaluatedClaim }>) {
   );
 }
 
-function Claims({ claims }: Readonly<{ claims: EvaluatedClaim[] }>) {
+function Claims({
+  claims,
+  over,
+}: Readonly<{ claims: EvaluatedClaim[]; over: boolean }>) {
   return (
     <div className="panel table-panel">
       <table className="rows evaluated">
@@ -119,6 +144,7 @@ function Claims({ claims }: Readonly<{ claims: EvaluatedClaim[] }>) {
             <th scope="col" className="amount">
               Payout
             </th>
+            <th scope="col">Grade</th>
             <th scope="col" className="amount">
               Mistake
             </th>
@@ -132,7 +158,7 @@ function Claims({ claims }: Readonly<{ claims: EvaluatedClaim[] }>) {
         </thead>
         <tbody>
           {claims.map((claim) => (
-            <Row key={claim.claim_id} claim={claim} />
+            <Row key={claim.claim_id} claim={claim} over={over} />
           ))}
         </tbody>
       </table>
@@ -168,7 +194,10 @@ export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
             {note && <p>{note}</p>}
             <Facts evaluation={evaluation} />
           </section>
-          <Claims claims={evaluation.claims} />
+          <Claims
+            claims={evaluation.claims}
+            over={evaluation.status === "finished"}
+          />
         </>
       )}
     </>

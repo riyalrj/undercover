@@ -46,9 +46,11 @@ def score(claims: Sequence[EvaluatedClaim]) -> Scores:
         )
         for claim in claims
     ]
+    graded = [claim.grade.score for claim in claims if claim.grade]
     return Scores(
         decision_accuracy=fmean(agent.decision == by.decision for agent, by in pairs),
         accuracy=fmean(is_right(*pair) for pair in pairs),
+        grade=fmean(graded) if graded else None,
         cost_of_mistakes=sum(cost_of_mistake(*pair) for pair in pairs),
         straight_through_rate=fmean(agent.decision != "refer" for agent, _ in pairs),
         model_cost_per_claim=fmean(claim.cost for claim in claims),

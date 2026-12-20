@@ -19,6 +19,7 @@ from backend.database import (
 )
 from backend.models import NewSettings
 
+ANSWER = ("claim_id", "tiny", "decision", "payout", "reason", "reference")
 # Where the agent saves its progress, on Supabase.
 PROGRESS = {"checkpoints", "checkpoint_blobs", "checkpoint_writes"}
 
@@ -65,13 +66,7 @@ def seed() -> int:
         db.execute(
             insert(answers),
             [
-                {
-                    "claim_set": claim_set,
-                    **{
-                        name: answer[name]
-                        for name in ("claim_id", "tiny", "decision", "payout")
-                    },
-                }
+                {"claim_set": claim_set, **{name: answer[name] for name in ANSWER}}
                 for claim_set, decisions in labels
                 for answer in decisions
             ],

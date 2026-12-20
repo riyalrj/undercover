@@ -10,42 +10,6 @@ SETTINGS = {"agents": 5, "claim_set": "evaluation", "tiny": False}
 TINY = ["CLM-1104", "CLM-1106", "CLM-1110", "CLM-1112", "CLM-1114"]
 
 
-@pytest.fixture
-def evaluation(client):
-    """Start the record of an evaluation, and return its id."""
-
-    def start(**changes):
-        response = client.post("/api/runs/evaluations", json={**SETTINGS, **changes})
-        assert response.status_code == 201
-        return response.json()["run_id"]
-
-    return start
-
-
-@pytest.fixture
-def agent_on(client):
-    """Play the agent's part on one copy."""
-
-    def work(run_id, claim_id, decision=None, payout=0.0):
-        claim_id = f"{claim_id}-E{run_id}"
-        url = f"/api/claims/{claim_id}"
-        spent = {"run_id": run_id, "seconds": 12, "cost": 0.003}
-        tokens = {"input_tokens": 1, "output_tokens": 1}
-        client.post(f"{url}/start", json={"thread_id": claim_id})
-        client.post(f"{url}/work", json={**spent, **tokens})
-        body = {
-            "reason": f"Because of {claim_id}.",
-            "policy_section": "3. Trip Delay",
-            "decision": decision,
-            "payout": payout,
-        }
-        if decision:
-            return client.post(f"{url}/decision", json=body)
-        return client.post(f"{url}/failure", json={"reason": "No decision."})
-
-    return work
-
-
 def get(client, run_id):
     return client.get(f"/api/evaluations/{run_id}").json()
 
@@ -80,6 +44,8 @@ def test_the_measures_match_ones_worked_out_by_hand(client, evaluation, agent_on
                 "tiny": False,
                 "decision": decision,
                 "payout": payout,
+                "reason": f"The handler's reason for {claim_id}.",
+                "reference": "Section 3",
             }
             for claim_id, (decision, payout) in labels.items()
         ]
@@ -101,6 +67,7 @@ def test_the_measures_match_ones_worked_out_by_hand(client, evaluation, agent_on
     assert result["scores"] == {
         "decision_accuracy": pytest.approx(2 / 6),
         "accuracy": pytest.approx(1 / 6),
+        "grade": pytest.approx(5 * 2 / 6),
         "cost_of_mistakes": 0.5 + 50 + 1500 + 1700 + 50 + 50,
         "straight_through_rate": pytest.approx(4 / 6),
         "model_cost_per_claim": pytest.approx(7 * 0.003 / 6),

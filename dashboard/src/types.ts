@@ -135,6 +135,7 @@ export interface Dispatch {
 export interface Scores {
   decision_accuracy: number;
   accuracy: number;
+  grade: number | null;
   cost_of_mistakes: number;
   straight_through_rate: number;
   model_cost_per_claim: number;
@@ -155,7 +156,16 @@ export interface EvaluationSummary {
   seconds: number | null;
   claims_worked: number;
   claims_in_total: number;
+  judge_cost: number;
   scores: Scores | null;
+}
+
+export interface ClaimGrade {
+  letter: "F" | "C" | "B" | "A";
+  score: number;
+  /** How likely it is that the agent gave the same grounds, or the same section. */
+  same_grounds: number;
+  same_section: number;
 }
 
 export interface EvaluatedClaim {
@@ -170,6 +180,7 @@ export interface EvaluatedClaim {
   handler_payout: number;
   correct: boolean | null;
   cost_of_mistake: number | null;
+  grade: ClaimGrade | null;
   started_at: string | null;
   seconds: number;
   cost: number;

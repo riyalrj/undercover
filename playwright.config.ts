@@ -5,6 +5,7 @@ const BACKEND_URL = "http://127.0.0.1:8100";
 const DASHBOARD_URL = "http://localhost:5273";
 const AGENT_URL = "http://127.0.0.1:8003";
 const AUTH_URL = "http://127.0.0.1:8004";
+const JUDGE_URL = "http://127.0.0.1:8005";
 
 // The tests change claims, so they run on their own ports with their own database.
 // An empty DATABASE_URL keeps them off Supabase, even if the terminal has one.
@@ -28,7 +29,9 @@ export default defineConfig({
       env: {
         DATABASE_PATH: "e2e/e2e.db",
         DATABASE_URL: "",
+        MODEL_NAME: "",
         UNDERCOVER_AGENT: AGENT_URL,
+        UNDERCOVER_JUDGE: JUDGE_URL,
         VITE_SUPABASE_URL: AUTH_URL,
       },
       url: `${BACKEND_URL}/api/health`,
@@ -42,6 +45,11 @@ export default defineConfig({
     {
       command: "node e2e/authService.ts",
       url: AUTH_URL,
+      reuseExistingServer: false,
+    },
+    {
+      command: "node e2e/judgeService.ts",
+      url: JUDGE_URL,
       reuseExistingServer: false,
     },
     {

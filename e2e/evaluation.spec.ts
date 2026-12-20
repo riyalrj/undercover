@@ -36,8 +36,9 @@ test("an evaluation from the start to its scores", async ({
   }
   await expect(row).toContainText("5 of 5 claims");
   await request.post(`${run}/finish`);
-  await expect(row.getByRole("cell")).toHaveCount(7);
+  await expect(row.getByRole("cell")).toHaveCount(8);
   await expect(row).toContainText("100%"); // Every claim went straight through.
+  await expect(row).toContainText("1.90 of 3");
   await expect(row).toContainText("$0.002");
   await expect(row).toContainText("12 s");
 
@@ -46,6 +47,10 @@ test("an evaluation from the start to its scores", async ({
     `Evaluation ${String(run_id)}: Held-out set, tiny claims`,
   );
   await expect(page.getByRole("rowheader")).toHaveCount(5);
+  await expect(page.getByRole("cell", { name: "Not graded" })).toHaveCount(1);
+  const graded = "B Same grounds: yes Same section: no";
+  await expect(page.getByRole("cell", { name: graded })).toHaveCount(4);
+  await expect(page.getByLabel("Scores")).toContainText("Judge's cost$0.004");
   await page.getByRole("rowheader").first().getByRole("link").click();
   const decision = page.getByRole("region", { name: "Decision" });
   await expect(decision).toContainText("Approved for $1,250.00");

@@ -29,6 +29,7 @@ Agents = Annotated[int, Field(ge=1, le=25)]
 Share = Annotated[float, Field(ge=0, le=1)]
 # From 0 for an F to 3 for an A.
 Grade = Annotated[float, Field(ge=0, le=3)]
+Letter = Literal["F", "C", "B", "A"]
 VersionStatus = Literal["current", "replaced", "rolled_back", "in_test"]
 Benefit = Literal[
     "trip_cancellation",
@@ -353,10 +354,25 @@ class Scores(BaseModel):
 
     decision_accuracy: float
     accuracy: float
+    grade: float | None
     cost_of_mistakes: float
     straight_through_rate: float
     model_cost_per_claim: float
     seconds_per_claim: float
+
+
+class ClaimGrade(BaseModel):
+    """How well the agent explained a decision, next to the handler's own reason.
+
+    The two checks say how likely it is that the agent gave the same grounds and the
+    same section.
+    """
+
+    letter: Letter
+    score: Grade
+    same_grounds: Share
+    same_section: Share
+    cost: float
 
 
 class EvaluatedClaim(BaseModel):
@@ -373,6 +389,7 @@ class EvaluatedClaim(BaseModel):
     handler_payout: float
     correct: bool | None
     cost_of_mistake: float | None
+    grade: ClaimGrade | None
     started_at: str | None
     seconds: Spent
     cost: Spent
@@ -394,6 +411,7 @@ class EvaluationSummary(BaseModel):
     seconds: float | None
     claims_worked: int
     claims_in_total: int
+    judge_cost: float
     scores: Scores | None
 
 

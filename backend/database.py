@@ -74,7 +74,8 @@ held_out_claims = Table(
     Column("claim_id", String, primary_key=True),
     Column("filed", JSON, nullable=False),
 )
-# The handlers' own decisions, which score an evaluation. No claim operation reads them.
+# The handlers' own decisions and reasons, which score an evaluation. No claim operation
+# reads them.
 answers = Table(
     "answers",
     tables,
@@ -83,6 +84,20 @@ answers = Table(
     Column("tiny", Boolean, nullable=False),
     Column("decision", String, nullable=False),
     Column("payout", Float, nullable=False),
+    Column("reason", String, nullable=False),
+    Column("reference", String, nullable=False),
+)
+# The judge's grade for each claim it could grade in an evaluation.
+grades = Table(
+    "grades",
+    tables,
+    Column("claim_id", String, primary_key=True),
+    Column("letter", String, nullable=False),
+    Column("score", Float, nullable=False),
+    # How likely it is that the agent gave the same grounds and the same section.
+    Column("same_grounds", Float, nullable=False),
+    Column("same_section", Float, nullable=False),
+    Column("cost", Float, nullable=False),
 )
 steps = Table(
     "steps",

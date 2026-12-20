@@ -525,6 +525,7 @@ tbody th {
 }
 
 .evaluated .mono,
+.evaluated .grade,
 .rows .amount {
   white-space: nowrap;
 }

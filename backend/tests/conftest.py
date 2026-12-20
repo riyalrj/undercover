@@ -8,9 +8,10 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm
 
-from backend import agent_service, sign_in
+from backend import agent_service, judge, sign_in
 from backend.main import app
 from backend.seed import seed
+from backend.tests.judging import Judge
 
 DANA = "dana.whitfield@undercover.example"
 
@@ -86,6 +87,14 @@ def agent(monkeypatch):
     return service
 
 
+@pytest.fixture(autouse=True)
+def stub_judge(monkeypatch):
+    """Answer the backend's calls to the judge."""
+    stub = Judge()
+    monkeypatch.setattr(judge, "client", stub.client)
+    return stub
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch, auth):
     """Return a client for the backend, with Dana Whitfield signed in."""
@@ -98,3 +107,41 @@ def client(tmp_path, monkeypatch, auth):
 def as_marcus(auth):
     """Sign a request in as Marcus Oyelaran, who can't sign off over the limit."""
     return auth.header("marcus.oyelaran@undercover.example")
+
+
+@pytest.fixture
+def evaluation(client):
+    """Start the record of an evaluation, and return its id."""
+
+    settings = {"agents": 5, "claim_set": "evaluation", "tiny": False}
+
+    def start(**changes):
+        response = client.post("/api/runs/evaluations", json={**settings, **changes})
+        assert response.status_code == 201
+        return response.json()["run_id"]
+
+    return start
+
+
+@pytest.fixture
+def agent_on(client):
+    """Play the agent's part on one copy."""
+
+    def work(run_id, claim_id, decision=None, payout=0.0):
+        claim_id = f"{claim_id}-E{run_id}"
+        url = f"/api/claims/{claim_id}"
+        spent = {"run_id": run_id, "seconds": 12, "cost": 0.003}
+        tokens = {"input_tokens": 1, "output_tokens": 1}
+        client.post(f"{url}/start", json={"thread_id": claim_id})
+        client.post(f"{url}/work", json={**spent, **tokens})
+        body = {
+            "reason": f"Because of {claim_id}.",
+            "policy_section": "3. Trip Delay",
+            "decision": decision,
+            "payout": payout,
+        }
+        if decision:
+            return client.post(f"{url}/decision", json=body)
+        return client.post(f"{url}/failure", json={"reason": "No decision."})
+
+    return work

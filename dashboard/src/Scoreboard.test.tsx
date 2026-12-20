@@ -86,6 +86,7 @@ it("shows every measure of a finished evaluation, with its settings", async () =
   expect(cells(row)).toEqual([
     "50%",
     "25%",
+    "1.07 of 3",
     "$1,575.50",
     "75%",
     "$0.0031",
@@ -169,24 +170,28 @@ it("shows the agent's decisions beside the handlers'", async () => {
   expect(cells(rowOf("CLM-1101"))).toEqual([
     "Ferry canceled in a storm",
     "Right",
-    ...["Approved", "$250.00", "Approved", "$250.00", "", ...spent],
+    ...["Approved", "$250.00", "Approved", "$250.00"],
+    ...["BSame grounds: yesSame section: yes", "", ...spent],
   ]);
   expect(cells(rowOf("CLM-1102"))).toEqual([
     "Ferry canceled in a stormThe deductible comes off.",
     "Wrong payout",
-    ...["Approved", "$224.50", "Approved", "$250.00", "$25.50", ...spent],
+    ...["Approved", "$224.50", "Approved", "$250.00"],
+    ...["FSame grounds: yesSame section: no", "$25.50", ...spent],
   ]);
   expect(cells(rowOf("CLM-1103")).slice(1, 4)).toEqual([
     "Wrong decision",
     "Declined",
     "",
   ]);
-  expect(cells(rowOf("CLM-1104")).slice(1, 7)).toEqual([
+  expect(cells(rowOf("CLM-1103"))[6]).toBe("Not graded");
+  expect(cells(rowOf("CLM-1104")).slice(1, 8)).toEqual([
     "No decision",
     "",
     "",
     "Approved",
     "$250.00",
+    ...["FSame grounds: noSame section: no"],
     "$50.00",
   ]);
   const misses = document.querySelectorAll(".miss");
@@ -196,6 +201,16 @@ it("shows the agent's decisions beside the handlers'", async () => {
   expect(
     screen.getByText("Straight-through rate").nextElementSibling?.textContent,
   ).toBe("75%");
+  expect(screen.getByText("Judge's cost").nextElementSibling?.textContent).toBe(
+    "$0.0002",
+  );
+});
+
+it("says when no claim was graded", async () => {
+  const { scores } = EVALUATION;
+  const ungraded = scores && { ...scores, grade: null };
+  await openScoreboard([{ ...EVALUATION, scores: ungraded }]);
+  expect(cells(rowOf("Held-out set, tiny claims"))[2]).toBe("Not graded");
 });
 
 it("shows where each claim stands until the agent has decided it", async () => {
@@ -203,7 +218,10 @@ it("shows where each claim stands until the agent has decided it", async () => {
   const waiting = { decision: null, payout: null, correct: null };
   await openEvaluation({
     ...UNFINISHED,
-    claims: [first, { ...second, ...waiting, status: "in_progress" }],
+    claims: [
+      first,
+      { ...second, ...waiting, status: "in_progress", grade: null },
+    ],
   });
   expect(
     screen.getByText(
@@ -211,6 +229,7 @@ it("shows where each claim stands until the agent has decided it", async () => {
     ),
   ).toBeDefined();
   expect(cells(rowOf("CLM-1102"))[1]).toBe("In progress");
+  expect(screen.queryByText("Not graded")).toBeNull();
   expect(screen.queryByText("Accuracy")).toBeNull();
 });
 

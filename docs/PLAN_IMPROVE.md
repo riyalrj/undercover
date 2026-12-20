@@ -204,15 +204,15 @@ As tests:
 
 With a stub judge, as tests:
 
-- [ ] The judge is sent the handler's decision, reason and reference, and the agent's decision, reason and section, with the lab's rubric and three questions. I check these once against the notebook's own cells
-- [ ] A score of 1.4 whose most likely level is F shows as F, where rounding would give C
-- [ ] An undecided claim gets an F, and the judge isn't asked. A claim the judge fails on shows as not graded and is left out of the average. An evaluation with no graded claims has no grade
-- [ ] The judge's cost is shown apart from the claim agent's, and isn't in the cost per claim
-- [ ] With five gradings that hang, an evaluation of 25 claims finishes within 20 seconds, and other requests are answered meanwhile
-- [ ] With `MODEL_NAME` set, the judge isn't called and every claim shows as not graded
-- [ ] Nothing the claim agent can read holds a handler's reason or a grade
-- [ ] Component and end-to-end tests cover the average, the letters, the two checks as yes or no, and a claim that isn't graded
-- [ ] `npm run check` passes
+- [x] The judge is sent the handler's decision, reason and reference, and the agent's decision, reason and section, with the lab's rubric and three questions. I check these once against the notebook's own cells
+- [x] A score of 1.4 whose most likely level is F shows as F, where rounding would give C
+- [x] An undecided claim gets an F, and the judge isn't asked. A claim the judge fails on shows as not graded and is left out of the average. An evaluation with no graded claims has no grade
+- [x] The judge's cost is shown apart from the claim agent's, and isn't in the cost per claim
+- [x] With five gradings that hang, an evaluation of 25 claims finishes within 20 seconds, and other requests are answered meanwhile
+- [x] With `MODEL_NAME` set, the judge isn't called and every claim shows as not graded
+- [x] Nothing the claim agent can read holds a handler's reason or a grade
+- [x] Component and end-to-end tests cover the average, the letters, the two checks as yes or no, and a claim that isn't graded
+- [x] `npm run check` passes
 
 ## Phase 4: The improver
 

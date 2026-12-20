@@ -213,6 +213,7 @@ const MATCHED: EvaluatedClaim = {
   handler_payout: 250,
   correct: true,
   cost_of_mistake: 0,
+  grade: { letter: "B", score: 1.9, same_grounds: 0.9, same_section: 0.8 },
   started_at: "2026-12-19T10:00:01+00:00",
   seconds: 24.6,
   cost: 0.0031,
@@ -233,9 +234,11 @@ export const EVALUATION: Evaluation = {
   seconds: 70,
   claims_worked: 4,
   claims_in_total: 4,
+  judge_cost: 0.0002,
   scores: {
     decision_accuracy: 0.5,
     accuracy: 0.25,
+    grade: 1.0666,
     cost_of_mistakes: 1575.5,
     straight_through_rate: 0.75,
     model_cost_per_claim: 0.00312,
@@ -251,6 +254,7 @@ export const EVALUATION: Evaluation = {
       correct: false,
       cost_of_mistake: 25.5,
       reason: "The deductible comes off.",
+      grade: { letter: "F", score: 1.4, same_grounds: 0.5, same_section: 0.4 },
     },
     {
       ...MATCHED,
@@ -261,6 +265,7 @@ export const EVALUATION: Evaluation = {
       correct: false,
       cost_of_mistake: 1500,
       reason: "It is excluded.",
+      grade: null,
     },
     {
       ...MATCHED,
@@ -270,6 +275,7 @@ export const EVALUATION: Evaluation = {
       decision: null,
       payout: null,
       reason: null,
+      grade: { letter: "F", score: 0, same_grounds: 0, same_section: 0 },
       correct: false,
       cost_of_mistake: 50,
     },

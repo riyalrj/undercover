@@ -12,10 +12,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import delete
 
 from agent import api, main, model, service
-from backend import agent_service, database, sign_in
+from backend import agent_service, database, judge, sign_in
 from backend.main import app
 from backend.models import Handler
 from backend.seed import seed
+from backend.tests.judging import Judge
 
 OUTSIDE = (
     "DATABASE_URL",
@@ -88,6 +89,14 @@ def dana(monkeypatch):
         can_approve_over_limit=True,
     )
     monkeypatch.setitem(app.dependency_overrides, sign_in.signed_in, lambda: handler)
+
+
+@pytest.fixture(autouse=True)
+def stub_judge(monkeypatch):
+    """Answer the backend's calls to the judge."""
+    stub = Judge()
+    monkeypatch.setattr(judge, "client", stub.client)
+    return stub
 
 
 @pytest.fixture(autouse=True)

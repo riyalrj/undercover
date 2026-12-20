@@ -1,12 +1,14 @@
 """The version of its configuration that the claim agent works with, and no more."""
 
 import ast
+import json
 
 import pytest
+from sqlalchemy import select
 
 from agent import api, dispatcher, main, model
 from backend import configurations
-from backend.database import ROOT, transaction
+from backend.database import ROOT, answers, connect, transaction
 
 CLAIM_AGENT = ("dispatcher", "main", "graph", "tools", "meter", "model", "api")
 
@@ -96,6 +98,28 @@ def test_what_the_claim_agent_may_not_call(path):
     for call in (lambda: api.get(path), lambda: api.post(path, {})):
         with pytest.raises(ValueError, match="may not call"):
             call()
+
+
+def test_nothing_the_claim_agent_reads_holds_a_reason_or_a_grade(team):
+    team()
+    dispatcher.evaluate(5, "evaluation", tiny=True)
+    dispatcher.evaluate(5, "held_out", tiny=True)
+    claims = [claim for run in (1, 2) for claim in api.get(f"/api/runs/{run}/claims")]
+    claims += [{"claim_id": f"CLM-{number}"} for number in range(1001, 1026)]
+    paths = [
+        f"/api/claims/{claim['claim_id']}{part}"
+        for claim in claims
+        for part in ("", "/policy", "/customer", "/steps")
+    ]
+    paths += ["/api/configuration", "/api/runs/1/configuration", "/api/runs/1/claims"]
+    read = json.dumps([api.get(path) for path in paths])
+    with connect() as db:
+        reasons = db.execute(select(answers.c.reason)).scalars().all()
+    assert len(reasons) == 50
+    given_away = [reason for reason in reasons if json.dumps(reason)[1:-1] in read]
+    assert given_away == []
+    for name in ("grade", "letter", "same_grounds", "handler_decision"):
+        assert f'"{name}":' not in read
 
 
 def imports(name):

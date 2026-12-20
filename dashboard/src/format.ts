@@ -29,6 +29,11 @@ export function percent(share: number) {
   return `${String(Math.round(share * 100))}%`;
 }
 
+/** Write an average grade such as 1.848 as "1.85 of 3". */
+export function averageGrade(grade: number | null) {
+  return grade === null ? "Not graded" : `${grade.toFixed(2)} of 3`;
+}
+
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",

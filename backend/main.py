@@ -11,6 +11,7 @@ from backend import (
     configurations,
     documents,
     evaluations,
+    judge,
     payout,
     records,
     runs,
@@ -288,5 +289,10 @@ def stop_runs() -> list[str]:
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
 def finish_run(run_id: int) -> list[str]:
     """Record that a run has worked all its claims, and list the threads to clear."""
+    with connect() as db:
+        explained = evaluations.to_grade(db, run_id)
+    # The judge takes a while, so nothing holds on to the database meanwhile.
+    grades = judge.grade(explained)
     with transaction() as db:
+        evaluations.save_grades(db, grades)
         return runs.finish(db, run_id)
