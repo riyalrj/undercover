@@ -50,7 +50,7 @@ def test_each_claim_in_a_dispatch_has_its_own_session(traces, team, only):
 
 
 def test_no_tracing_without_keys():
-    assert main.tracing("CLM-1001", "thread-1", None) == {}
+    assert main.tracing("CLM-1001", "CLM-1001 thread-1") == {}
 
 
 @pytest.mark.filterwarnings("ignore:.*found in sys.modules")

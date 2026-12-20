@@ -66,7 +66,7 @@ def test_only_a_signed_off_claim_is_picked_up(running_service):
 
 def wait():
     """Wait for the run that is going to finish."""
-    with service.running:
+    with service.running.lock:
         pass
 
 
@@ -117,7 +117,7 @@ def test_a_run_does_nothing_after_it_shows_as_finished(team, only, monkeypatch):
         return request(method, path, *rest)
 
     monkeypatch.setattr(api, "request", noted)
-    service.start(lambda: dispatcher.dispatch(1))
+    service.start("a dispatch", lambda: dispatcher.dispatch(1))
     wait()
     assert paths[-1].endswith("/finish")
 

@@ -37,6 +37,20 @@ def cost_of_mistake(agent: Answer, handler: Answer) -> float:
     return agent.payout if agent.decision == "approve" else NEEDLESS_REFERRAL
 
 
+def average(runs: Sequence[Scores]) -> Scores:
+    """Return the average of each measure over some evaluations.
+
+    One with no graded claims has no grade, so it is left out of the average grade.
+    """
+
+    def mean(name: str) -> float | None:
+        values = [getattr(scores, name) for scores in runs]
+        found = [value for value in values if value is not None]
+        return fmean(found) if found else None
+
+    return Scores.model_validate({name: mean(name) for name in Scores.model_fields})
+
+
 def score(claims: Sequence[EvaluatedClaim]) -> Scores:
     """Return the measures for a finished evaluation."""
     pairs = [

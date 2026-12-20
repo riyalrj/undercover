@@ -11,7 +11,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import delete
 
-from agent import api, main, model, service
+from agent import api, improver, main, model, service
 from backend import agent_service, database, judge, sign_in
 from backend.main import app
 from backend.models import Handler
@@ -32,12 +32,14 @@ class StubModel(BaseChatModel):
 
     replies: Iterator[AIMessage | BaseException]
     seen: list = []
+    settings: dict = {}
 
     @property
     def _llm_type(self):
         return "stub"
 
     def bind_tools(self, tools, **kwargs):
+        self.settings.update(kwargs)
         return self
 
     def _generate(self, messages, *args, **kwargs):
@@ -104,6 +106,7 @@ def checkpointer(monkeypatch):
     """Save the claims' progress in memory."""
     saver = InMemorySaver()
     monkeypatch.setattr(main, "progress", lambda: saver)
+    monkeypatch.setattr(improver, "progress", lambda: saver)
     return saver
 
 

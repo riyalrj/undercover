@@ -13,12 +13,17 @@ from backend import (
     evaluations,
     judge,
     payout,
+    recipes,
     records,
+    results,
+    round_reports,
+    rounds,
     runs,
     settings,
 )
 from backend.database import connect, is_empty, transaction
 from backend.models import (
+    Answer,
     Claim,
     ClaimSummary,
     Configuration,
@@ -33,20 +38,31 @@ from backend.models import (
     NewFailure,
     NewPayment,
     NewPayout,
+    NewProposal,
+    NewReview,
+    NewRoundWork,
     NewRun,
     NewSettings,
     NewStart,
     NewSteps,
     NewWork,
+    NextEvaluation,
     Payout,
     Policy,
+    Recipe,
+    Results,
+    Round,
+    RoundEnd,
+    RoundSummary,
     RunClaim,
     RunConfiguration,
     Section,
     Settings,
     StartDispatch,
     StartEvaluation,
+    StartRound,
     Step,
+    Verdict,
 )
 from backend.seed import seed
 from backend.sign_in import Senior, SignedIn
@@ -186,14 +202,16 @@ def get_section(document: DocumentName, number: int) -> Section:
 def list_configurations() -> list[ConfigurationSummary]:
     """List the versions of the claim agent's configuration, newest first."""
     with connect() as db:
-        return configurations.list_configurations(db)
+        held_out = evaluations.averages(db, "held_out")
+        return configurations.list_configurations(db, held_out)
 
 
 @app.get("/api/configurations/{version}", operation_id="get_configuration")
 def get_configuration(version: int) -> Configuration:
     """Get a version, with what it changed from the one it was made from."""
     with connect() as db:
-        return configurations.get_configuration(db, version)
+        held_out = evaluations.averages(db, "held_out")
+        return configurations.get_configuration(db, version, held_out)
 
 
 @app.get("/api/configuration", operation_id="get_current_configuration")
@@ -262,7 +280,8 @@ def record_dispatch(dispatch: StartDispatch) -> NewRun:
 def record_evaluation(evaluation: StartEvaluation) -> NewRun:
     """Start the record of an evaluation, with its copies of the claims."""
     with transaction() as db:
-        return NewRun(run_id=evaluations.record_evaluation(db, evaluation))
+        current = configurations.current(db)
+        return NewRun(run_id=evaluations.record_evaluation(db, evaluation, current))
 
 
 @app.get("/api/runs/{run_id}/claims", operation_id="list_run_claims")
@@ -281,8 +300,9 @@ def get_run_configuration(run_id: int) -> RunConfiguration:
 
 @app.post("/api/runs/stop", operation_id="stop_runs")
 def stop_runs() -> list[str]:
-    """Mark a run that is still open as stopped, and list the threads to clear."""
+    """Stop a run or a round that was left at work, and list the threads to clear."""
     with transaction() as db:
+        rounds.stop_working(db)
         return runs.stop(db)
 
 
@@ -290,9 +310,115 @@ def stop_runs() -> list[str]:
 def finish_run(run_id: int) -> list[str]:
     """Record that a run has worked all its claims, and list the threads to clear."""
     with connect() as db:
-        explained = evaluations.to_grade(db, run_id)
+        runs.stop_if_cut_short(db, run_id)
+        explained = evaluations.explanations(db, run_id, "running")
     # The judge takes a while, so nothing holds on to the database meanwhile.
     grades = judge.grade(explained)
     with transaction() as db:
         evaluations.save_grades(db, grades)
         return runs.finish(db, run_id)
+
+
+@app.get("/api/recipes", operation_id="list_recipes")
+def list_recipes() -> list[Recipe]:
+    """List the versions of the improver's recipe, newest first."""
+    with connect() as db:
+        return recipes.list_recipes(db)
+
+
+@app.get("/api/rounds", operation_id="list_rounds")
+def list_rounds() -> list[RoundSummary]:
+    """List the improver's rounds, newest first."""
+    with connect() as db:
+        return round_reports.list_rounds(db)
+
+
+@app.get("/api/rounds/{round_id}", operation_id="get_round")
+def get_round(round_id: int) -> Round:
+    """Get a round, with how far it has got and what waits for a handler."""
+    with connect() as db:
+        return round_reports.get_round(db, round_id)
+
+
+@app.post("/api/rounds", operation_id="start_round", status_code=202)
+def start_round(handler: Senior) -> None:
+    """Ask the improver to start a round, unless one is open."""
+    with connect() as db:
+        rounds.check_none_open(db)
+    agent_service.start("rounds", {"handler_id": handler.handler_id})
+
+
+@app.post("/api/rounds/{round_id}/stop", operation_id="stop_round")
+def stop_round(round_id: int, handler: Senior) -> None:
+    """Stop a round, so that the improver and its evaluations go no further."""
+    with transaction() as db:
+        rounds.stop(db, round_id, handler)
+
+
+@app.post(
+    "/api/rounds/{round_id}/approval", operation_id="decide_proposal", status_code=202
+)
+def decide_proposal(round_id: int, answer: Answer, handler: Senior) -> None:
+    """Approve or reject what the improver proposes, and let it carry on."""
+    review = {**answer.model_dump(), "handler_id": handler.handler_id}
+    agent_service.start(f"rounds/{round_id}/approval", review)
+
+
+@app.post("/api/rounds/record", operation_id="record_round", status_code=201)
+def record_round(new: StartRound) -> Round:
+    """Start the record of a round, with the settings as they are now."""
+    with transaction() as db:
+        return round_reports.get_round(db, rounds.record(db, new.handler_id))
+
+
+@app.post("/api/rounds/{round_id}/evaluations", operation_id="record_round_evaluation")
+def record_round_evaluation(round_id: int) -> NextEvaluation:
+    """Start the next evaluation that a round needs, if there is one it can afford."""
+    with transaction() as db:
+        return NextEvaluation(run_id=rounds.next_evaluation(db, round_id))
+
+
+@app.get("/api/rounds/{round_id}/results", operation_id="get_results")
+def get_results(round_id: int) -> Results:
+    """Get what the improver reads before it proposes a change."""
+    with connect() as db:
+        return results.get_results(db, round_id)
+
+
+@app.post(
+    "/api/rounds/{round_id}/work", operation_id="record_round_work", status_code=201
+)
+def record_round_work(round_id: int, work: NewRoundWork) -> None:
+    """Record the tokens and the cost of one of the improver's model calls."""
+    with connect() as db:
+        rounds.record_work(db, round_id, work)
+
+
+@app.post(
+    "/api/rounds/{round_id}/proposal", operation_id="record_proposal", status_code=201
+)
+def record_proposal(round_id: int, proposal: NewProposal) -> None:
+    """Record a proposal of the improver's, which then waits for a handler."""
+    with transaction() as db:
+        rounds.propose(db, round_id, proposal)
+
+
+@app.post("/api/rounds/{round_id}/review", operation_id="record_review")
+def record_review(round_id: int, review: NewReview) -> None:
+    """Record a handler's answer to a proposal, and save what they approved."""
+    with transaction() as db:
+        rounds.review(db, round_id, review)
+
+
+@app.post("/api/rounds/{round_id}/verdict", operation_id="record_verdict")
+def record_verdict(round_id: int) -> Verdict:
+    """Keep the version that a round tried, or roll it back, by our rule."""
+    with transaction() as db:
+        return rounds.record_verdict(db, round_id)
+
+
+@app.post("/api/rounds/{round_id}/finish", operation_id="finish_round")
+def finish_round(round_id: int, ending: RoundEnd) -> None:
+    """Close a round that the improver is done with, or that a problem stopped."""
+    with transaction() as db:
+        rounds.finish(db, round_id, ending.problem)

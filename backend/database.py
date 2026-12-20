@@ -129,6 +129,8 @@ runs = Table(
     Column("claim_set", String),
     Column("tiny", Boolean),
     Column("agents", Integer, nullable=False),
+    # The round of the improver's that an evaluation belongs to, if any.
+    Column("round_id", Integer),
     # The version of the configuration, and the model that worked the claims.
     Column("version", Integer, nullable=False),
     Column("model", String, nullable=False),
@@ -165,6 +167,64 @@ configurations = Table(
     Column("created_at", String, nullable=False),
     # Whether our rule kept it, once it has been tested.
     Column("kept", Boolean),
+)
+# The improver's own instructions, which it can propose to improve as well.
+recipes = Table(
+    "recipes",
+    tables,
+    Column("version", Integer, primary_key=True),
+    Column("recipe", String, nullable=False),
+    Column("reason", String, nullable=False),
+    Column("proposed_by", String, nullable=False),
+    Column("approved_by", String),
+    Column("created_at", String, nullable=False),
+)
+rounds = Table(
+    "rounds",
+    tables,
+    Column("round_id", Integer, primary_key=True),
+    Column("stage", String, nullable=False),
+    # The improver's conversation.
+    Column("thread_id", String, nullable=False),
+    Column("recipe_version", Integer, nullable=False),
+    # The settings and the models allowed when the round started.
+    Column("settings", JSON, nullable=False),
+    # The version it set out to improve, and the one it tried.
+    Column("based_on", Integer, nullable=False),
+    Column("version", Integer),
+    # What waits for a handler.
+    Column("proposal", JSON(none_as_null=True)),
+    Column("held_out_before", JSON(none_as_null=True)),
+    Column("held_out_after", JSON(none_as_null=True)),
+    Column("kept", Boolean),
+    Column("why", String),
+    Column("started_by", String, nullable=False),
+    Column("started_at", String, nullable=False),
+    Column("stopped_by", String),
+    Column("ended_at", String),
+    # What went wrong, if something did.
+    Column("problem", String),
+)
+reviews = Table(
+    "reviews",
+    tables,
+    Column("review_id", Integer, primary_key=True),
+    Column("round_id", Integer, nullable=False),
+    Column("proposal", JSON, nullable=False),
+    Column("decision", String, nullable=False),
+    Column("reason", String, nullable=False),
+    Column("reviewed_by", String, nullable=False),
+    Column("reviewed_at", String, nullable=False),
+)
+# Each of the improver's model calls.
+round_work = Table(
+    "round_work",
+    tables,
+    Column("work_id", Integer, primary_key=True),
+    Column("round_id", Integer, nullable=False),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Float, nullable=False),
 )
 settings = Table(
     "settings",

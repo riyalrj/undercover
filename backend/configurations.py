@@ -6,7 +6,7 @@ Every change is a new version. The current one is the newest that was kept.
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import Connection, RowMapping, insert, select
+from sqlalchemy import Connection, RowMapping, insert, select, update
 
 from backend import settings
 from backend.database import ROOT, configurations, now, runs
@@ -16,6 +16,7 @@ from backend.models import (
     Configuration,
     ConfigurationSummary,
     RunConfiguration,
+    Scores,
     VersionStatus,
 )
 from backend.records import name_of
@@ -40,6 +41,18 @@ def add_first(db: Connection) -> None:
         proposed_by="Our team",
         kept=True,
     )
+
+
+def find(db: Connection, number: int) -> RowMapping:
+    """Return one version."""
+    query = select(configurations).where(configurations.c.version == number)
+    return db.execute(query).mappings().one()
+
+
+def settle(db: Connection, number: int, *, kept: bool) -> None:
+    """Record whether a version was kept. The newest one that was is the current one."""
+    version = update(configurations).where(configurations.c.version == number)
+    db.execute(version.values(kept=kept))
 
 
 def current(db: Connection) -> RowMapping:
@@ -88,26 +101,37 @@ def status(version: RowMapping, newest_kept: int) -> VersionStatus:
     return "replaced" if version["kept"] else "rolled_back"
 
 
-def read(db: Connection) -> list[dict[str, Any]]:
+def read(db: Connection, held_out: dict[int, Scores]) -> list[dict[str, Any]]:
     """Return every version, newest first, with what became of it."""
     query = select(configurations, name_of(configurations.c.approved_by))
     query = query.order_by(configurations.c.version.desc())
     rows = db.execute(query).mappings().all()
     newest_kept = next(row["version"] for row in rows if row["kept"])
     return [
-        {**row, "approved_by": row["handler_name"], "status": status(row, newest_kept)}
+        {
+            **row,
+            "approved_by": row["handler_name"],
+            "status": status(row, newest_kept),
+            "held_out": held_out.get(row["version"]),
+        }
         for row in rows
     ]
 
 
-def list_configurations(db: Connection) -> list[ConfigurationSummary]:
-    """Return every version, newest first."""
-    return [ConfigurationSummary.model_validate(version) for version in read(db)]
+def list_configurations(
+    db: Connection, held_out: dict[int, Scores]
+) -> list[ConfigurationSummary]:
+    """Return every version, newest first, with its scores on the held-out set."""
+    return [
+        ConfigurationSummary.model_validate(version) for version in read(db, held_out)
+    ]
 
 
-def get_configuration(db: Connection, number: int) -> Configuration:
+def get_configuration(
+    db: Connection, number: int, held_out: dict[int, Scores]
+) -> Configuration:
     """Return one version, with what it changed from the one it was made from."""
-    versions = {version["version"]: version for version in read(db)}
+    versions = {version["version"]: version for version in read(db, held_out)}
     if number not in versions:
         raise HTTPException(404, f"There is no version {number}.")
     version = versions[number]

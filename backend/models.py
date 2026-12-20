@@ -31,6 +31,17 @@ Share = Annotated[float, Field(ge=0, le=1)]
 Grade = Annotated[float, Field(ge=0, le=3)]
 Letter = Literal["F", "C", "B", "A"]
 VersionStatus = Literal["current", "replaced", "rolled_back", "in_test"]
+Stage = Literal[
+    "first_evaluations",
+    "improving",
+    "change_waiting",
+    "evaluations",
+    "verdict",
+    "recipe_waiting",
+    "finished",
+    "stopped",
+]
+ProposalKind = Literal["change", "recipe"]
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",
@@ -210,6 +221,18 @@ class Section(BaseModel):
     text: str
 
 
+class Scores(BaseModel):
+    """How an evaluation's decisions compare with the handlers' own."""
+
+    decision_accuracy: float
+    accuracy: float
+    grade: float | None
+    cost_of_mistakes: float
+    straight_through_rate: float
+    model_cost_per_claim: float
+    seconds_per_claim: float
+
+
 class RunConfiguration(BaseModel):
     """What the claim agent is built from."""
 
@@ -231,6 +254,7 @@ class ConfigurationSummary(BaseModel):
     proposed_by: str
     approved_by: str | None
     created_at: str
+    held_out: Scores | None
 
 
 class DiffPart(BaseModel):
@@ -253,6 +277,19 @@ class Configuration(ConfigurationSummary):
     instructions: str
     contents: str
     before: ConfigurationSummary | None
+    changes: list[DiffLine]
+
+
+class Recipe(BaseModel):
+    """A version of the improver's recipe, with what it changed from the last one."""
+
+    version: int
+    current: bool
+    recipe: str
+    reason: str
+    proposed_by: str
+    approved_by: str | None
+    created_at: str
     changes: list[DiffLine]
 
 
@@ -292,12 +329,17 @@ class NewSettings(BaseModel):
     agents: Agents
 
 
-class Settings(NewSettings):
+class RoundSettings(NewSettings):
+    """The settings that a round works to, with the models allowed."""
+
+    models: list[AllowedModel]
+
+
+class Settings(RoundSettings):
     """The settings as they are now, with the models allowed."""
 
     changed_at: str
     changed_by: str | None
-    models: list[AllowedModel]
     model_name: str | None
 
 
@@ -349,18 +391,6 @@ class Dispatch(BaseModel):
     summary: Summary | None
 
 
-class Scores(BaseModel):
-    """How an evaluation's decisions compare with the handlers' own."""
-
-    decision_accuracy: float
-    accuracy: float
-    grade: float | None
-    cost_of_mistakes: float
-    straight_through_rate: float
-    model_cost_per_claim: float
-    seconds_per_claim: float
-
-
 class ClaimGrade(BaseModel):
     """How well the agent explained a decision, next to the handler's own reason.
 
@@ -403,6 +433,7 @@ class EvaluationSummary(BaseModel):
     claim_set: ClaimSet
     tiny: bool
     agents: int
+    round_id: int | None
     version: int
     model: str
     reasoning_effort: str
@@ -536,3 +567,197 @@ class NewPayment(BaseModel):
     """The amount to pay."""
 
     amount: Amount
+
+
+class StartRound(BaseModel):
+    """The handler who starts a round."""
+
+    handler_id: str
+
+
+class NewProposal(BaseModel):
+    """What the improver proposes: new instructions with a model, or a new recipe."""
+
+    kind: ProposalKind
+    text: Text
+    model: str | None
+    reasoning_effort: str | None
+    reason: str
+
+
+class Proposal(NewProposal):
+    """A proposal that waits for a handler, with what it would change."""
+
+    number: int
+    model_before: str | None
+    reasoning_effort_before: str | None
+    changes: list[DiffLine]
+
+
+class Answer(BaseModel):
+    """A handler's answer to the proposal they were shown."""
+
+    number: int
+    decision: Literal["approve", "reject"]
+    reason: str
+
+    @model_validator(mode="after")
+    def rejection_has_a_reason(self) -> Self:
+        """Check that the improver will hear why its proposal was rejected."""
+        if self.decision == "reject" and not self.reason.strip():
+            raise ValueError("A rejection needs a reason.")
+        return self
+
+
+class NewReview(Answer):
+    """A handler's answer, as the agent's service records it."""
+
+    handler_id: str
+
+
+class Review(BaseModel):
+    """What a handler decided on a proposal, and when."""
+
+    kind: ProposalKind
+    proposed_reason: str
+    decision: Literal["approve", "reject"]
+    reason: str
+    handler_name: str
+    reviewed_at: str
+
+
+class NextEvaluation(BaseModel):
+    """The next evaluation to work for a round, or none."""
+
+    run_id: int | None
+
+
+class NewRoundWork(BaseModel):
+    """What one of the improver's model calls used."""
+
+    input_tokens: Annotated[int, Field(ge=0)]
+    output_tokens: Annotated[int, Field(ge=0)]
+    cost: Annotated[float, Field(ge=0)]
+
+
+class Verdict(BaseModel):
+    """What our rule made of a new version, with the scores behind it."""
+
+    version: int
+    kept: bool
+    why: str
+    current_version: int
+    held_out_before: Scores | None
+    held_out_after: Scores | None
+    evaluation_after: Scores | None
+
+
+class RoundEnd(BaseModel):
+    """How a round ended, with the problem if something went wrong."""
+
+    problem: str | None
+
+
+class RoundSummary(BaseModel):
+    """A round, with the version it tried, the scores and the verdict."""
+
+    round_id: int
+    stage: Stage
+    recipe_version: int
+    based_on: int
+    version: int | None
+    model: str | None
+    reasoning_effort: str | None
+    reason: str | None
+    held_out_before: Scores | None
+    held_out_after: Scores | None
+    kept: bool | None
+    why: str | None
+    cost: float
+    spending_limit: float
+    started_by: str
+    started_at: str
+    stopped_by: str | None
+    ended_at: str | None
+    problem: str | None
+    reviews: list[Review]
+
+
+class Progress(BaseModel):
+    """How far a round has got with its evaluations."""
+
+    run_id: int
+    number: int
+    claims_worked: int
+    claims_in_total: int
+
+
+class Round(RoundSummary):
+    """A round in full, with what waits for a handler."""
+
+    thread_id: str
+    recipe: str
+    settings: RoundSettings
+    evaluation: Progress | None
+    proposal: Proposal | None
+
+
+class AgentAnswer(BaseModel):
+    """The agent's decision on a claim, as the improver sees it."""
+
+    decision: Decision | None
+    payout: float | None
+    reason: str | None
+    section: str | None
+
+
+class HandlerAnswer(BaseModel):
+    """The handler's decision on a claim in the evaluation set."""
+
+    decision: Decision
+    payout: float
+    reason: str
+    reference: str
+
+
+class Comparison(BaseModel):
+    """A claim in the evaluation set, with both answers and the judge's grade."""
+
+    claim_id: str
+    summary: str
+    agent: AgentAnswer
+    handler: HandlerAnswer
+    judge: ClaimGrade | None
+
+
+class EarlierRound(BaseModel):
+    """What an earlier round tried, and how it went."""
+
+    round_id: int
+    recipe_version: int
+    version: int | None
+    model: str | None
+    reasoning_effort: str | None
+    reason: str | None
+    held_out_before: Scores | None
+    held_out_after: Scores | None
+    kept: bool | None
+    why: str | None
+    rejected_because: list[str]
+
+
+class Results(BaseModel):
+    """Everything the improver reads. Of the held-out set it sees the scores alone."""
+
+    current_version: RunConfiguration
+    contents_added_to_the_instructions: str
+    scores: dict[ClaimSet, Scores]
+    wrong: list[Comparison]
+    explained_least_well: list[Comparison]
+    earlier_rounds: list[EarlierRound]
+    objectives_on_the_held_out_set: Objectives
+    noise: Margins
+    tolerance: Margins
+    rule: str
+    spending_limit_left: float
+    models_allowed: list[AllowedModel]

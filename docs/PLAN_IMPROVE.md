@@ -229,32 +229,32 @@ With stub models and a stub judge, as tests:
 
 The rule:
 
-- [ ] A version is kept and one is rolled back, with every measure worked out by hand. Cost and time are compared as fractions, accuracy and the grade as differences
-- [ ] Each reason to roll back has a case: an objective missed, a measure worse than its tolerance, nothing better than its noise, no grade, and evaluations that were stopped or couldn't be afforded
-- [ ] Exactly at the noise or the tolerance, all 92 pairs of accuracies give the right answer
-- [ ] A version's scores count only the whole-set evaluations that rounds ran on it. One started on the Scoreboard, a tiny one and a stopped one change nothing
+- [x] A version is kept and one is rolled back, with every measure worked out by hand. Cost and time are compared as fractions, accuracy and the grade as differences
+- [x] Each reason to roll back has a case: an objective missed, a measure worse than its tolerance, nothing better than its noise, no grade, and evaluations that were stopped or couldn't be afforded
+- [x] Exactly at the noise or the tolerance, all 92 pairs of accuracies give the right answer
+- [x] A version's scores count only the whole-set evaluations that rounds ran on it. One started on the Scoreboard, a tiny one and a stopped one change nothing
 
 The round:
 
-- [ ] A whole round goes from the start to a kept version and a new recipe, then a second one from that version and recipe. A current version with scores needs no first evaluations, and one that has only some gets only the rest
-- [ ] A proposal changes nothing until it is approved. A rejection's reason reaches the improver, which proposes again. A model that isn't allowed goes back to it with no handler asked
-- [ ] What the improver reads holds the claims it got wrong and the five right ones with the lowest grades, with the handlers' reasons. Nothing from the held-out set is in it but the scores. The test looks for every held-out claim id and reason
-- [ ] An approval during a dispatch is refused, names the dispatch, and leaves nothing recorded. The same approval works once the dispatch is over
-- [ ] A dispatch and an evaluation can run while a round waits for a handler
-- [ ] Only one round can be open. With a round open, another start is refused
-- [ ] A round that finds nothing to propose finishes with no version tried
+- [x] A whole round goes from the start to a kept version and a new recipe, then a second one from that version and recipe. A current version with scores needs no first evaluations, and one that has only some gets only the rest
+- [x] A proposal changes nothing until it is approved. A rejection's reason reaches the improver, which proposes again. A model that isn't allowed goes back to it with no handler asked
+- [x] What the improver reads holds the claims it got wrong and the five right ones with the lowest grades, with the handlers' reasons. Nothing from the held-out set is in it but the scores. The test looks for every held-out claim id and reason
+- [x] An approval during a dispatch is refused, names the dispatch, and leaves nothing recorded. The same approval works once the dispatch is over
+- [x] A dispatch and an evaluation can run while a round waits for a handler
+- [x] Only one round can be open. With a round open, another start is refused
+- [x] A round that finds nothing to propose finishes with no version tried
 
 Limits, stops and restarts:
 
-- [ ] An evaluation that would go over the round's limit is refused, and its version is rolled back. One cut short by the limit shows as stopped, with no new claims started
-- [ ] For a model with no runs yet, the estimate is the current model's, scaled by the larger price ratio. A case is worked out by hand
-- [ ] A round's cost is its model calls, its evaluations and the judge, added up by hand
-- [ ] Stopped before its verdict, a round leaves the current version as it was. Stopped after, it keeps it. After a stop, no claim and no model call starts, and the next dispatch is accepted
-- [ ] After a restart, a waiting round can be approved and carries on with the same conversation. One that was working shows as stopped
-- [ ] A round keeps its settings when they change partway
-- [ ] The improver makes at most 30 model calls in a round, counted across its pauses, and only asks for one tool at a time
-- [ ] The improver's traces share one session named after the round. Its evaluations' claims are tagged with the run and the round
-- [ ] `npm run check` passes
+- [x] An evaluation that would go over the round's limit is refused, and its version is rolled back. One cut short by the limit shows as stopped, with no new claims started
+- [x] For a model with no runs yet, the estimate is the current model's, scaled by the larger price ratio. A case is worked out by hand
+- [x] A round's cost is its model calls, its evaluations and the judge, added up by hand
+- [x] Stopped before its verdict, a round leaves the current version as it was. Stopped after, it keeps it. After a stop, no claim and no model call starts, and the next dispatch is accepted
+- [x] After a restart, a waiting round can be approved and carries on with the same conversation. One that was working shows as stopped
+- [x] A round keeps its settings when they change partway
+- [x] The improver makes at most 30 model calls in a round, counted across its pauses, and only asks for one tool at a time
+- [x] The improver's traces share one session named after the round. Its evaluations' claims are tagged with the run and the round
+- [x] `npm run check` passes
 
 ## Phase 5: The Improvement page
 

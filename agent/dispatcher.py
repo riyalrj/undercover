@@ -84,11 +84,11 @@ def run(claims: list[str], setup: Setup, agents: int) -> None:
             raise
 
 
-def work_run(run_id: int, agents: int) -> None:
+def work_run(run_id: int, agents: int, round_id: int | None = None) -> None:
     """Work the claims of a run, on the version of the configuration that it uses."""
     url = f"/api/runs/{run_id}"
     claims = [claim["claim_id"] for claim in api.get(f"{url}/claims")]
-    run(claims, Setup(api.get(f"{url}/configuration"), run_id), agents)
+    run(claims, Setup(api.get(f"{url}/configuration"), run_id, round_id), agents)
     for thread_id in api.post(f"{url}/finish", {}):
         main.clear(thread_id)
 

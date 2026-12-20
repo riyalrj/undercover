@@ -5,16 +5,15 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import Connection, func, insert, select, update
+from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
 from backend import configurations
 from backend.database import claims, now, run_claims, runs, work
 from backend.models import Dispatch, HeldPayout, RunClaim, StartDispatch, Summary
 
 
-def record(db: Connection, **settings: Any) -> int:
-    """Start the record of a run on the current version, and return its id."""
-    version = configurations.current(db)
+def record(db: Connection, version: RowMapping, **settings: Any) -> int:
+    """Start the record of a run on a version, and return its id."""
     new = insert(runs).values(
         started_at=now(),
         version=version["version"],
@@ -47,7 +46,7 @@ def record_dispatch(db: Connection, new: StartDispatch) -> int:
             claims.c.claim_id,
         )
     )
-    run_id = record(db, **new.model_dump())
+    run_id = record(db, configurations.current(db), **new.model_dump())
     add_claims(db, run_id, to_work.scalars().all())
     return run_id
 
@@ -97,12 +96,32 @@ def left_behind(db: Connection) -> list[str]:
 
 
 def finish(db: Connection, run_id: int) -> list[str]:
-    """Record that a run has worked all its claims, and return the threads to clear."""
-    change = update(runs).where(runs.c.run_id == run_id)
-    done = db.execute(change.values(status="finished", finished_at=now()))
-    if not done.rowcount:
+    """Record that a run is over, and return the threads to clear.
+
+    One that its round has stopped stays stopped.
+    """
+    found = select(runs.c.status).where(runs.c.run_id == run_id)
+    status = db.execute(found).scalar_one_or_none()
+    if status is None:
         raise HTTPException(404, f"There is no run {run_id}.")
+    if status == "running":
+        change = update(runs).where(runs.c.run_id == run_id)
+        db.execute(change.values(status="finished", finished_at=now()))
     return left_behind(db)
+
+
+def stop_if_cut_short(db: Connection, run_id: int) -> None:
+    """Mark a round's evaluation as stopped if some of its claims never started."""
+    waiting = select(claims.c.claim_id).where(
+        claims.c.evaluation_id == run_id, claims.c.status == "waiting"
+    )
+    change = update(runs).where(
+        runs.c.run_id == run_id,
+        runs.c.round_id.is_not(None),
+        runs.c.status == "running",
+        waiting.exists(),
+    )
+    db.execute(change.values(status="stopped"))
 
 
 def stop(db: Connection) -> list[str]:

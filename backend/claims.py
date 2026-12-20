@@ -6,23 +6,18 @@ step after a restart, so a decision or a payment sent again counts as done.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Any, NoReturn
+from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select, update
 
-from backend import settings
+from backend import rounds, settings
 from backend.database import claims, now, steps, work
 from backend.models import Claim, Handler, NewDecision, NewStep, NewWork, Step
 from backend.records import CLAIM, claim_row, to_claim
+from backend.refusals import refuse
 
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
-
-
-def refuse(reason: str) -> NoReturn:
-    """Turn down a request that breaks a rule."""
-    raise HTTPException(409, reason)
 
 
 def save(db: Connection, claim_id: str, **changes: Any) -> Claim:
@@ -40,16 +35,25 @@ def start(db: Connection, claim_id: str, thread_id: str) -> Claim:
         refuse("This claim is already in progress.")
     if status not in {"waiting", "needs_handler"}:
         refuse("This claim has already been decided.")
+    if claim["evaluation_id"]:
+        rounds.check_start(db, claim["evaluation_id"])
     if claim["failures"]:
         add_steps(db, claim_id, [NewStep(title="Trying again", detail="")])
     return save(db, claim_id, status="in_progress", thread_id=thread_id)
 
 
 def add_steps(db: Connection, claim_id: str, new: list[NewStep]) -> None:
-    """Add to the record of the agent's work, in one trip to the database."""
-    if new:
-        at = {"claim_id": claim_id, "created_at": now()}
-        db.execute(insert(steps).values([{**at, **step.model_dump()} for step in new]))
+    """Add to the record of the agent's work, in one trip to the database.
+
+    The same trip finds out whether the claim's round is over. The steps in hand are
+    still kept, as their cost is, but the refusal stops the agent there.
+    """
+    stage = rounds.stage_of(claim_id)
+    at = {"claim_id": claim_id, "created_at": now()}
+    rows = [{**at, **step.model_dump()} for step in new]
+    query = insert(steps).values(rows).returning(stage) if rows else select(stage)
+    if db.execute(query).scalars().first() in rounds.OVER:
+        refuse("This claim's round is over.")
 
 
 def record_work(db: Connection, claim_id: str, new: NewWork) -> None:

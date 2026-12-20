@@ -2,6 +2,7 @@
 
 import os
 from collections import defaultdict
+from collections.abc import Sequence
 from textwrap import shorten
 from threading import Lock
 from typing import Any, NamedTuple
@@ -26,6 +27,12 @@ class Setup(NamedTuple):
 
     configuration: dict[str, Any]
     run_id: int | None = None
+    round_id: int | None = None
+
+    def tags(self) -> list[str]:
+        """Return the tags that find the claims of a run, or of a round, together."""
+        numbers = {"run": self.run_id, "round": self.round_id}
+        return [f"{kind}-{number}" for kind, number in numbers.items() if number]
 
 
 class Report(NamedTuple):
@@ -35,20 +42,14 @@ class Report(NamedTuple):
     back_in_the_queue: bool = False
 
 
-def tracing(claim_id: str, thread_id: str, run_id: int | None) -> RunnableConfig:
-    """Trace a claim's work in one Langfuse session, if Langfuse's keys are set.
-
-    The tag finds the claims of a whole run together.
-    """
+def tracing(name: str, session: str, tags: Sequence[str] = ()) -> RunnableConfig:
+    """Trace some work under a name in a Langfuse session, if its keys are set."""
     if not os.getenv("LANGFUSE_SECRET_KEY"):
         return {}
-    metadata: dict[str, Any] = {"langfuse_session_id": f"{claim_id} {thread_id}"}
-    if run_id:
-        metadata["langfuse_tags"] = [f"run-{run_id}"]
     return {
-        "run_name": claim_id,
+        "run_name": name,
         "callbacks": [CallbackHandler()],
-        "metadata": metadata,
+        "metadata": {"langfuse_session_id": session, "langfuse_tags": list(tags)},
     }
 
 
@@ -56,7 +57,7 @@ def run(claim: dict[str, Any], setup: Setup, meter: Meter) -> None:
     """Take a claim as far as it can go: decided, waiting for a sign-off or paid."""
     claim_id, thread_id = claim["claim_id"], claim["thread_id"]
     config: RunnableConfig = {
-        **tracing(claim_id, thread_id, setup.run_id),
+        **tracing(claim_id, f"{claim_id} {thread_id}", setup.tags()),
         "configurable": {"thread_id": thread_id},
         "recursion_limit": 3 * MAX_MODEL_CALLS,
         # One tool at a time, so the first of two decisions is the one that counts.
@@ -137,10 +138,15 @@ def current_setup() -> Setup:
 
 
 def start(claim_id: str) -> dict[str, Any]:
-    """Start a claim, unless it is already in progress, and return it."""
+    """Start a claim, unless it is already in progress, and return it.
+
+    The backend refuses one whose round is over, and one in progress finds that out by
+    adding no steps.
+    """
     url = f"/api/claims/{claim_id}"
     claim = api.get(url)
     if claim["status"] == "in_progress":
+        api.post(f"{url}/steps", {"steps": []})
         return claim
     return api.post(f"{url}/start", {"thread_id": str(uuid4())})
 

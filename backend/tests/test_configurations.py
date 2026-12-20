@@ -42,6 +42,7 @@ def test_version_1_is_the_claim_agent_as_it_is(client):
         "reason": "The claim agent as our team wrote it.",
         "proposed_by": "Our team",
         "approved_by": None,
+        "held_out": None,
     }
     in_full = client.get("/api/configurations/1").json()
     assert in_full["instructions"] == FILE

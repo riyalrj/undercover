@@ -16,13 +16,13 @@ BUSY = (ModelRateLimitError, ModelTimeoutError)
 
 
 @cache
-def chat_model(name: str, effort: str) -> ChatOpenAI:
+def chat_model(name: str, effort: str, timeout: float = 120) -> ChatOpenAI:
     """Return a model. No reasoning effort is sent when it is the model's default."""
     return ChatOpenAI(
         model=name,
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if effort == "default" else effort,
-        timeout=120,
+        timeout=timeout,
         max_retries=0,
     )

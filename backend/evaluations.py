@@ -10,18 +10,26 @@ from sqlalchemy import Connection, RowMapping, insert, select
 from backend.database import answers, claims, grades, held_out_claims, runs
 from backend.models import (
     ClaimGrade,
+    ClaimSet,
     EvaluatedClaim,
     Evaluation,
     EvaluationSummary,
+    RunStatus,
+    Scores,
     StartEvaluation,
 )
 from backend.runs import SPENT, add_claims, length, record
-from backend.scores import Answer, answer, cost_of_mistake, is_right, score
+from backend.scores import Answer, answer, average, cost_of_mistake, is_right, score
 
 
-def record_evaluation(db: Connection, new: StartEvaluation) -> int:
+def record_evaluation(
+    db: Connection,
+    new: StartEvaluation,
+    version: RowMapping,
+    round_id: int | None = None,
+) -> int:
     """Start an evaluation over new copies of a set's claims, oldest first."""
-    run_id = record(db, **new.model_dump())
+    run_id = record(db, version, round_id=round_id, **new.model_dump())
     originals = claims if new.claim_set == "evaluation" else held_out_claims
     query = (
         select(originals.c.claim_id, originals.c.filed)
@@ -51,11 +59,14 @@ ANSWER = (answers.c.claim_set == runs.c.claim_set) & (
 )
 
 
-def to_grade(db: Connection, run_id: int) -> Sequence[RowMapping]:
-    """Return the explanations to grade, if this is an evaluation that is running."""
+def explanations(
+    db: Connection, run_id: int, status: RunStatus
+) -> Sequence[RowMapping]:
+    """Return the agent's reasons beside the handlers', if a run has this status."""
     query = (
         select(
             claims.c.claim_id,
+            claims.c.copy_of,
             claims.c.decision,
             claims.c.reason,
             claims.c.policy_section,
@@ -65,7 +76,7 @@ def to_grade(db: Connection, run_id: int) -> Sequence[RowMapping]:
         )
         .join(runs, runs.c.run_id == claims.c.evaluation_id)
         .join(answers, ANSWER)
-        .where(runs.c.run_id == run_id, runs.c.status == "running")
+        .where(runs.c.run_id == run_id, runs.c.status == status)
     )
     return db.execute(query).mappings().all()
 
@@ -149,6 +160,23 @@ def read(db: Connection, *only: Any) -> list[Evaluation]:
     for row in rows.mappings():
         worked[row["run_id"]].append(evaluated(row))
     return [to_evaluation(run, worked[run["run_id"]]) for run in evaluations]
+
+
+# The evaluations that count for a version's scores: whole sets that rounds ran.
+COUNTED = (
+    runs.c.round_id.is_not(None),
+    runs.c.tiny.is_(False),
+    runs.c.status == "finished",
+)
+
+
+def averages(db: Connection, claim_set: ClaimSet, *only: Any) -> dict[int, Scores]:
+    """Return each version's average scores on a set, over all that rounds ran."""
+    scores: defaultdict[int, list[Scores]] = defaultdict(list)
+    for each in read(db, runs.c.claim_set == claim_set, *COUNTED, *only):
+        if each.scores:
+            scores[each.version].append(each.scores)
+    return {version: average(runs) for version, runs in scores.items()}
 
 
 def list_evaluations(db: Connection) -> list[EvaluationSummary]:

@@ -30,6 +30,7 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolInvocationError
+from langgraph.runtime import Runtime
 from langgraph.types import RetryPolicy, interrupt
 from psycopg import Connection
 from psycopg.rows import dict_row
@@ -124,8 +125,11 @@ def claim_graph(
         new = [step for message in messages for step in steps(message)]
         api.post(f"{url}/steps", {"steps": new})
 
-    def agent(state: ClaimState) -> dict[str, Any]:
+    def agent(state: ClaimState, runtime: Runtime) -> dict[str, Any]:
         """Call the model with the conversation so far."""
+        if runtime.execution_info and runtime.execution_info.node_attempt > 1:
+            # The claim's round may have been stopped meanwhile. This would say so.
+            record([])
         calls = [each for each in state["messages"] if isinstance(each, AIMessage)]
         if len(calls) >= MAX_MODEL_CALLS:
             raise OutOfCalls(f"No decision after {MAX_MODEL_CALLS} calls to the model.")

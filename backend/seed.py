@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import delete, insert, inspect, table
 from sqlalchemy.schema import CreateSchema
 
-from backend import configurations, settings
+from backend import configurations, recipes, settings
 from backend.database import (
     ROOT,
     SCHEMA,
@@ -81,6 +81,7 @@ def seed() -> int:
         )
         settings.change(db, first_settings, None)
         configurations.add_first(db)
+        recipes.add_first(db)
     return len(queue)
 
 

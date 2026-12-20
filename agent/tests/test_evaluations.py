@@ -31,7 +31,7 @@ def saved(thread_id):
 
 def wait():
     """Wait for the run that is going to finish."""
-    with service.running:
+    with service.running.lock:
         pass
 
 
@@ -163,7 +163,7 @@ def test_a_dispatch_and_an_evaluation_never_run_together(
     team(other=lambda: blocked.llm)
     dashboard.post(f"/api/{first}", settings[first])
     blocked.started.wait(10)
-    with pytest.raises(api.Refused, match="a dispatch or an evaluation"):
+    with pytest.raises(api.Refused, match="working through an evaluation"):
         dashboard.post(f"/api/{second}", settings[second])
     blocked.carry_on.set()
     wait()

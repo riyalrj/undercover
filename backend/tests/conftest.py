@@ -12,6 +12,7 @@ from backend import agent_service, judge, sign_in
 from backend.main import app
 from backend.seed import seed
 from backend.tests.judging import Judge
+from backend.tests.playing import Player, keep_few
 
 DANA = "dana.whitfield@undercover.example"
 
@@ -145,3 +146,15 @@ def agent_on(client):
         return client.post(f"{url}/failure", json={"reason": "No decision."})
 
     return work
+
+
+@pytest.fixture
+def player(client):
+    """Play the agent's service through a round."""
+    return Player(client)
+
+
+@pytest.fixture
+def few(client):
+    """Keep only the first few claims of each set, as a round works them all."""
+    return keep_few

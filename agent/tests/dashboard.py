@@ -11,3 +11,7 @@ def get(path: str) -> Any:
 
 def post(path: str, body: dict[str, Any]) -> Any:
     return api.send("POST", path, body)
+
+
+def put(path: str, body: dict[str, Any]) -> Any:
+    return api.send("PUT", path, body)

@@ -19,6 +19,13 @@ OPEN_UNTIL_WEEK_3 = {
     "record_evaluation",
     "stop_runs",
     "finish_run",
+    "record_round",
+    "record_round_evaluation",
+    "record_round_work",
+    "record_proposal",
+    "record_review",
+    "record_verdict",
+    "finish_round",
 }
 OPERATIONS = [
     (method, path, operation)

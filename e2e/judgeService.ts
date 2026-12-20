@@ -15,6 +15,8 @@ const answers = {
   same_section: { type: "noul", noul: 0.2 },
 };
 const usage = { input_tokens: 300, output_tokens: 3, cost: 0.001 };
+const grade = { id: "1", object: "decisions", model: "", answers, usage };
+const failure = { error: { code: 500, message: "The judge is away." } };
 let asked = 0;
 
 createServer((request, response) => {
@@ -24,16 +26,8 @@ createServer((request, response) => {
   }
   void text(request).then(() => {
     asked += 1;
-    const status = asked === 1 ? 500 : 200;
+    const [status, reply] = asked === 1 ? [500, failure] : [200, grade];
     response.writeHead(status, { "Content-Type": "application/json" });
-    response.end(
-      JSON.stringify({
-        id: "1",
-        object: "decisions",
-        model: "",
-        answers,
-        usage,
-      }),
-    );
+    response.end(JSON.stringify(reply));
   });
 }).listen(8005, "127.0.0.1");
