@@ -54,9 +54,13 @@ it("lists every version, and shows the current one in full", async () => {
     "1.50 of 3",
     "Dana Whitfield",
   ]);
-  expect(rowOf("Version 1").slice(0, 2)).toEqual([
+  expect(rowOf("Version 1")).toEqual([
     "Replaced",
     "openai/gpt-6-luna, low",
+    "The claim agent as our team wrote it.",
+    "Not evaluated",
+    "Not evaluated",
+    "",
   ]);
   expect(screen.getByText("Check the filing date.")).toBeDefined();
   expect(screen.getByText("Repeat claims")).toBeDefined();
@@ -97,8 +101,13 @@ it("shows how a version scored on the held-out claims", async () => {
   await open("#/configuration/2", {
     "/api/configurations/2": { ...VERSION_2, held_out: AFTER },
   });
-  const facts = screen.getByText("Held-out: Average grade");
-  expect(facts.nextElementSibling?.textContent).toBe("1.50 of 3");
+  expect(
+    screen.getByRole("heading", { name: /^Held-out scores/ }),
+  ).toBeDefined();
+  const grade = screen.getByText("Average grade");
+  expect(grade.nextElementSibling?.textContent).toBe("1.50 of 3");
+  const back = screen.getByRole("link", { name: "All versions" });
+  expect(back.getAttribute("href")).toBe("#/configuration");
 });
 
 it("shows the first version, which changed nothing", async () => {
@@ -109,6 +118,28 @@ it("shows the first version, which changed nothing", async () => {
   expect(screen.queryByText(/What it changed/)).toBeNull();
   expect(screen.getByText("Our team")).toBeDefined();
   expect(screen.getByText("Check the dates.")).toBeDefined();
+});
+
+it("shows a list's dash as a bullet, and leaves out empty lines", async () => {
+  const line = (text: string) => ({ parts: [{ text, changed: false }] });
+  await open("#/configuration/2", {
+    "/api/configurations/2": {
+      ...VERSION_2,
+      changes: [
+        { kind: "same", ...line("- Read the claim.") },
+        { kind: "same", ...line("") },
+        { kind: "removed", ...line("  * Guess.") },
+        { kind: "removed", ...line("") },
+      ],
+    },
+  });
+  const changed = screen.getByRole("region", { name: "What it changed" });
+  const lines = within(changed).getAllByRole("listitem");
+  expect(lines.map((each) => each.textContent)).toEqual([
+    "\u2022 Read the claim.",
+    "Removed:   \u2022 Guess.",
+    "Removed: ",
+  ]);
 });
 
 it("says when a version made no change to the instructions", async () => {

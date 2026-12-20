@@ -83,6 +83,7 @@ function StopDialog({
     <Dialog
       title={`Stop round ${String(round_id)}?`}
       action="Stop the round"
+      danger
       onConfirm={() => stopRound(round_id).then(onDone)}
       onClose={onClose}
     >

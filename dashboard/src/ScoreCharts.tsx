@@ -197,6 +197,9 @@ export function ScoreCharts({
   const judged = versions.filter(
     ({ held_out, status }) => held_out && status !== "in_test",
   );
+  const untested = versions
+    .filter(({ held_out, status }) => !held_out && status === "rolled_back")
+    .reverse();
   const charted = judged
     .filter(({ status }, place) => place < MOST_POINTS || status === "current")
     .reverse();
@@ -226,6 +229,12 @@ export function ScoreCharts({
               />
             ))}
           </div>
+          {untested.length > 0 && (
+            <p className="note">
+              Rolled back without being evaluated, so not shown: version{" "}
+              {untested.map(({ version }) => version).join(", ")}.
+            </p>
+          )}
           <ul className="legend key">
             <li>
               <svg viewBox="0 0 28 14" aria-hidden="true">

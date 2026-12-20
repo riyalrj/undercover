@@ -148,7 +148,7 @@ it.each<[string, Round, string, RegExp]>([
     .filter((item) => item.getAttribute("aria-current") === "step");
   expect(now.map((item) => item.textContent)).toEqual([step]);
   expect(fact("Stage", panel)).toBe(stage);
-  expect(fact("Spent", panel)).toBe("$0.021 of $0.50");
+  expect(fact("Spent", panel)).toBe("$0.0210 of $0.50");
   expect(within(panel).getByText(sentence)).toBeDefined();
   expect(button("Start a round")).toBeNull();
 });
@@ -336,7 +336,7 @@ it("lists the rounds with the same numbers as the charts", async () => {
     "80%from 25%",
     "1.50 of 3from 1.07 of 3",
     "KeptAccuracy improved by more than the noise.",
-    "$0.021",
+    "$0.0210",
   ]);
   expect(row("Round 4").map((cell) => cell.textContent)).toEqual([
     "",
@@ -344,7 +344,7 @@ it("lists the rounds with the same numbers as the charts", async () => {
     "",
     "",
     "No version tried",
-    "$0.021",
+    "$0.0210",
   ]);
 
   const points = within(region(/How each version scored/))
@@ -394,7 +394,8 @@ it("charts the newest versions and the current one when there are many", async (
 });
 
 it("shows everything that a round did", async () => {
-  await open(FINISHED, {}, "#/rounds/5");
+  const cheaper = { ...AFTER, model_cost_per_claim: 0.00156 };
+  await open({ ...FINISHED, held_out_after: cheaper }, {}, "#/rounds/5");
   expect(document.title).toBe("Round 5 | UnderCover");
   expect(screen.getByRole("link", { current: "page" }).textContent).toBe(
     "Improvement",
@@ -404,13 +405,23 @@ it("shows everything that a round did", async () => {
   ).toBeDefined();
   expect(fact("Verdict")).toBe("Kept");
   const scores = screen.getByRole("table", { name: /Held-out scores/ });
-  const accuracy = within(scores).getByRole("row", { name: /^Accuracy/ });
-  expect(accuracy.textContent).toBe("Accuracy25%80%");
+  const rows = within(scores).getAllByRole("row");
+  expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual([
+    "Change",
+    "",
+    "+55 pointsNoise 10 points, tolerance 10 points",
+    "+0.43Noise 0.15 of a grade, tolerance 0.15 of a grade",
+    "",
+    "",
+    "-50%Noise 15%, tolerance 100%",
+    "No changeNoise 15%, tolerance 25%",
+  ]);
   const used = region("The settings it worked to");
-  expect(fact("Least accuracy", used)).toBe("60%");
+  expect(fact("Objective: least accuracy", used)).toBe("60%");
   expect(
-    within(used).getByRole("row", { name: /^Cost per claim/ }).textContent,
-  ).toBe("Cost per claim15%100%");
+    within(used).getByRole("row", { name: /^Model cost per claim/ })
+      .textContent,
+  ).toBe("Model cost per claim15%100%");
 });
 
 it("shows a round with no version yet, and one that isn't there", async () => {
@@ -423,7 +434,7 @@ it("shows a round with no version yet, and one that isn't there", async () => {
   expect(screen.getByText(/What the improver tried/)).toBeDefined();
   expect(screen.queryByRole("table", { name: /Held-out/ })).toBeNull();
   expect(region("What handlers decided").textContent).toContain(
-    "Dana Whitfield: Too broad.",
+    "The improver: It approved a claim that was filed too late.Dana Whitfield: Too broad.",
   );
 
   cleanup();
@@ -434,9 +445,22 @@ it("shows a round with no version yet, and one that isn't there", async () => {
 
 it("says when a version had no held-out scores", async () => {
   const untested = { held_out_after: null, kept: null, why: null };
-  await open({ ...FINISHED, ...untested }, {}, "#/rounds/5");
+  const round = { ...FINISHED, ...untested };
+  await open(round, {}, "#/rounds/5");
   expect(fact("Verdict")).toBe("Not yet");
   expect(screen.getAllByText("Not evaluated")).toHaveLength(7);
+
+  cleanup();
+  await open(round, {
+    "/api/configurations": [
+      { ...VERSION_2, status: "rolled_back" },
+      { ...VERSION_1, status: "current", held_out: SCORES },
+    ],
+  });
+  expect(screen.getAllByText("Not evaluated")).toHaveLength(2);
+  expect(
+    screen.getByText(/Rolled back without being evaluated.*version 2\./),
+  ).toBeDefined();
 });
 
 it("shows a version of the recipe, and what it changed", async () => {

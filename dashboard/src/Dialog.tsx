@@ -9,12 +9,15 @@ import { Problem } from "./Problem";
 export function Dialog({
   title,
   action,
+  danger = false,
   onConfirm,
   onClose,
   children,
 }: Readonly<{
   title: string;
   action: string;
+  /** Stops something or turns it down, so its button isn't green. */
+  danger?: boolean;
   onConfirm: () => Promise<unknown>;
   onClose: () => void;
   children: ReactNode;
@@ -50,7 +53,11 @@ export function Dialog({
           <button type="button" className="quiet" onClick={close}>
             Cancel
           </button>
-          <button type="submit" disabled={working}>
+          <button
+            type="submit"
+            className={danger ? "danger" : undefined}
+            disabled={working}
+          >
             {action}
           </button>
         </footer>

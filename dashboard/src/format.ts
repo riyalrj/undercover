@@ -46,10 +46,10 @@ export function money(amount: number) {
 const modelCost = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
-  maximumFractionDigits: 4,
+  minimumFractionDigits: 4,
 });
 
-/** Write what a model cost, which can be a fraction of a cent. */
+/** Write what a model cost, to a hundredth of a cent, so that columns line up. */
 export function cost(amount: number) {
   return modelCost.format(amount);
 }

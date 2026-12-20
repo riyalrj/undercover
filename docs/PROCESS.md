@@ -1,6 +1,6 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent's service and the dashboard, with the settings in `.env`. `npm run seed` resets the queue on Supabase.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent's service and the dashboard, with the settings in `.env`. `npm run seed` resets the queue on Supabase, takes the configuration and the recipe back to version 1, and clears the rounds and the evaluations.
 
 `npm run check` runs every check:
 
@@ -8,7 +8,7 @@
 - TypeScript: ESLint, Prettier, tsc, and vitest with 80% coverage
 - Playwright end-to-end tests
 
-The checks need no `.env` and no outside service: they use SQLite files of their own, stub models and a stand-in for the agent's service. The end-to-end tests have their own ports, so they can run beside `npm run dev`.
+The checks need no `.env` and no outside service: they use SQLite files of their own, stub models, and stand-ins for the agent's service, the judge and Supabase Auth. The end-to-end tests have their own ports, so they can run beside `npm run dev`.
 
 The pre-commit hook runs the format, lint, type and unit test checks on every commit.
 
@@ -16,6 +16,8 @@ Some plans also ask for live runs, on Supabase with a real model. Run `npm run s
 
 - A dispatch at 3 claims at once, stopped partway, then one at 25 that finishes the queue
 - An evaluation of the evaluation set at 25 at once, and one of the held-out set's five tiny claims at 5
+
+A change to the improver needs two rounds from the Improvement page, with the first proposal rejected. Run these on the default model: a round works up to 150 claims, more than the free models allow in a day.
 
 ## Planning
 
@@ -38,7 +40,7 @@ When the last phase is done, run `npm run check` and report the results.
 
 ## Rules
 
-- Add tests with each change. Tests never call a model; use a stub model.
+- Add tests with each change. Tests never call a model, the judge or Supabase; use the stubs.
 - Outside a plan, commit each change once you have checked it.
 - Run `npm run check` before you hand work over.
 - Never use `git commit --no-verify`.

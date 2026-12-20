@@ -14,7 +14,7 @@ import {
   UNITS,
   differences,
   fromForm,
-  read,
+  typed,
   type Field,
 } from "./settings";
 import type { NewSettings, Settings } from "./types";
@@ -37,7 +37,7 @@ function NumberInput({
         max={max}
         step={step}
         required
-        defaultValue={read(settings, field)}
+        defaultValue={typed(settings, field)}
       />
       <span className="unit">{after}</span>
     </span>
@@ -212,7 +212,7 @@ function Models({ settings }: Readonly<{ settings: Settings }>) {
           ? "MODEL_NAME is set, so this is the only one, and it counts as free."
           : "The improver can only propose one of these. They are set in data/models.json, so they can't be changed here."}
       </p>
-      <table className="wide">
+      <table className="models wide">
         <thead>
           <tr>
             <th scope="col">Model</th>

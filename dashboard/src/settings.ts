@@ -26,11 +26,19 @@ export const APPROVAL_LIMIT: Field = {
 };
 export const FOR_THE_IMPROVER: [Field, string][] = [
   [
-    { path: "objectives.accuracy", label: "Least accuracy", unit: "percent" },
+    {
+      path: "objectives.accuracy",
+      label: "Objective: least accuracy",
+      unit: "percent",
+    },
     "A version that scores less on the held-out claims is rolled back.",
   ],
   [
-    { path: "objectives.grade", label: "Least average grade", unit: "grade" },
+    {
+      path: "objectives.grade",
+      label: "Objective: least average grade",
+      unit: "grade",
+    },
     "The judge's grade on the held-out claims, from 0 for an F to 3 for an A.",
   ],
   [
@@ -50,7 +58,7 @@ export const OBJECTIVES = FOR_THE_IMPROVER.map(([field]) => field).slice(0, 2);
 const MEASURES = [
   ["accuracy", "Accuracy", "points"],
   ["grade", "Average grade", "part"],
-  ["cost_per_claim", "Cost per claim", "change"],
+  ["cost_per_claim", "Model cost per claim", "change"],
   ["seconds_per_claim", "Time per claim", "change"],
 ] as const;
 /** Each measure, with its noise and then its tolerance. */
@@ -82,22 +90,27 @@ export function read(settings: NewSettings, { path, unit }: Field) {
   return Number((numbers[name] * UNITS[unit].scale).toFixed(6));
 }
 
+/** Write a setting as it is typed in. Dollars and grades have two decimals. */
+export function typed(settings: NewSettings, field: Field) {
+  const value = read(settings, field);
+  return UNITS[field.unit].step < 1 ? value.toFixed(2) : String(value);
+}
+
 /** Read the settings back from the form. */
 export function fromForm(settings: NewSettings, form: FormData) {
-  const typed = structuredClone(settings);
+  const changed = structuredClone(settings);
   for (const { path, unit } of FIELDS) {
-    const [numbers, name] = find(typed, path);
+    const [numbers, name] = find(changed, path);
     numbers[name] = Number(form.get(path)) / UNITS[unit].scale;
   }
-  return typed;
+  return changed;
 }
 
 /** Write a setting with its unit, such as "60%". */
 export function written(settings: NewSettings, field: Field) {
-  const value = read(settings, field);
-  if (field.unit === "dollars") return money(value);
+  if (field.unit === "dollars") return money(read(settings, field));
   const { after } = UNITS[field.unit];
-  return `${String(value)}${after === "%" ? "" : " "}${after}`;
+  return `${typed(settings, field)}${after === "%" ? "" : " "}${after}`;
 }
 
 /** List what differs between two sets of settings, as a name and both values. */

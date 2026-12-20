@@ -4,11 +4,13 @@ The data behind UnderCover Travel Insurance, a fictional insurer. Everything her
 
 ## The insurer's systems
 
-- `company.json`: company settings, including the $1,000 payout approval limit.
+- `company.json`: company settings, including the $1,000 payout approval limit that the product starts with. Dana Whitfield can change it on the Settings page.
 - `plans.json`: the three plans (Economy, Premium, First) with their limits, waiting periods and deductibles, and the three add-ons.
 - `policies.json`: one policy per trip, with the plan, the add-ons, the purchase date, the trip and the travelers.
 - `customers.json`: contact details and claim history, with the date and a one line summary of each earlier claim. This is personal data.
-- `handlers.json`: the claims handlers.
+- `handlers.json`: the claims handlers, with their email addresses and whether they can approve a payout over the limit. Only Dana Whitfield can.
+- `models.json`: the models the claim agent may use, with their reasoning efforts and prices. The improver can propose only these.
+- `improvement.json`: the settings that the improver starts with: the objectives, the noise, the tolerance, the spending limit for a round and the claim agents at once.
 - `claims.json`: the claims queue, twenty-five claims. Each has the customer's story, the items claimed and the supporting documents as text.
 
 ## The documents
@@ -18,7 +20,7 @@ The data behind UnderCover Travel Insurance, a fictional insurer. Everything her
 
 ## The evaluation set
 
-- `evals/decisions.json`: the handlers' decisions on the twenty-five claims in the queue: approve, decline or refer, the payout, the calculation, the reason and what each claim tests. An agent deciding claims must never be shown this file.
+- `evals/decisions.json`: the handlers' decisions on the twenty-five claims in the queue: approve, decline or refer, the payout, the calculation, the reason and what each claim tests. An agent deciding claims must never be shown this file. The improver, which doesn't decide claims, reads the decisions and reasons of this set only.
 - `evals/held_out_claims.json` and `evals/held_out_decisions.json`: twenty-five more claims with their decisions, kept out of the queue for checking that an improvement generalizes. They have the same blend as the queue. Keep them out of sight while you write a prompt or a rule, and score them afterwards.
 
 The queue is the development set and the held-out claims are the test set. Nothing is trained on either.

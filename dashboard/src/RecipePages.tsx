@@ -37,13 +37,15 @@ export function RecipesTable({ recipes }: Readonly<{ recipes: Recipe[] }>) {
                 <a href={`#/recipes/${String(recipe.version)}`}>
                   Recipe version {recipe.version}
                 </a>
-                <span className="note">{moment(recipe.created_at)}</span>
+                <span className="note when">{moment(recipe.created_at)}</span>
               </th>
               <td data-label="Status">
                 <RecipeMark current={recipe.current} />
               </td>
               <td className="summary">{recipe.reason}</td>
-              <td data-label="Approved by">{recipe.approved_by}</td>
+              <td className="when" data-label="Approved by">
+                {recipe.approved_by}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -58,6 +60,7 @@ function RecipeInFull({ recipe }: Readonly<{ recipe: Recipe }>) {
     <>
       <section className="panel" aria-label="About this recipe">
         <dl className="facts">
+          <Fact name="Reason" value={recipe.reason} />
           <Fact name="Status" value={<RecipeMark current={recipe.current} />} />
           <Fact name="Proposed by" value={recipe.proposed_by} />
           {approved_by && <Fact name="Approved by" value={approved_by} />}
@@ -87,8 +90,11 @@ export function RecipePage({ id }: Readonly<{ id: string }>) {
   return (
     <>
       <title>{`Recipe version ${id} | UnderCover`}</title>
-      <PageHeader title={`Recipe version ${id}`}>
-        {recipe ? recipe.reason : "What the improver follows in a round."}
+      <PageHeader
+        title={`Recipe version ${id}`}
+        back={["#/improvement", "All recipes"]}
+      >
+        The steps that the improver follows in a round.
       </PageHeader>
       <Problem message={error ?? missing} />
       {!recipes && !error && <Loading />}

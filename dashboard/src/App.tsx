@@ -6,6 +6,7 @@ import { ConfigurationPage, VersionPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { HandlerContext } from "./handler";
 import { ImprovementPage } from "./ImprovementPage";
+import { Loading } from "./Loading";
 import { Problem } from "./Problem";
 import { Queue } from "./Queue";
 import { RecipePage } from "./RecipePages";
@@ -105,6 +106,7 @@ function Dashboard() {
         <Top />
         <main>
           <Problem message={error} />
+          {!error && <Loading />}
         </main>
       </>
     );

@@ -284,21 +284,21 @@ Limits, stops and restarts:
 
 **Success criteria**
 
-- [ ] `npm run check` passes with `.env` moved out of the way. I put it back straight after
-- [ ] The tests of the existing pages pass with only the sign-in and the sign-off form changed in them
-- [ ] At 1366 by 768, no page scrolls sideways
-- [ ] With a round running, nothing on the page moves when it refreshes. I measure this in the browser, and report the number
-- [ ] I take screenshots of every page in light and dark. A fresh subagent reviews them once as a senior product designer, as the brief asks, and I fix what it finds
-- [ ] The documents match the product
+- [x] `npm run check` passes with `.env` moved out of the way. I put it back straight after
+- [x] The tests of the existing pages pass with only the sign-in and the sign-off form changed in them. This phase changed none of them. Earlier phases also changed them for two things in the brief: the judge's grade on the Scoreboard, and the Configuration page in place of the instructions
+- [x] At 1366 by 768, no page scrolls sideways
+- [x] With a round running, nothing on the page moves when it refreshes. I measure this in the browser, and report the number
+- [x] I take screenshots of every page in light and dark. A fresh subagent reviews them once as a senior product designer, as the brief asks, and I fix what it finds
+- [x] The documents match the product
 
-On Supabase, with the real sign-in and Langfuse, after one `npm run seed`. **The replies of the claim agent, the improver and the judge are scripted,** so this costs nothing and its scores mean nothing:
+On Supabase, with the real sign-in and Langfuse, after one `npm run seed`. **The replies of the claim agent, the improver and the judge are scripted,** so this costs nothing and its scores mean nothing. I ran these with the tests' stand-in for the sign-in, as the real one isn't set up yet. The backend checked its signed tokens the same way. The sign-in on Supabase itself is the line still unticked in phase 1:
 
-- [ ] As Dana, two rounds run from the Improvement page. I reject the first proposal with a reason and approve the next, and approve the rest. The page follows each round as it happens
-- [ ] Afterwards the rounds show the scores before and after, the verdict and the cost, and the Configuration page shows the versions and their diffs
-- [ ] The service is restarted while a change waits for approval, and the round carries on
-- [ ] Through Langfuse's API, each round's improver traces are in one session, and its claims are found by the round's tag
-- [ ] A dispatch at 25 runs on the current version. As Marcus, a payout waiting for a sign-off can't be signed off and the settings can't be changed. As Dana, the same payout is signed off and paid
-- [ ] The Supabase MCP server shows no more than 12 connections for `postgres` during a round
+- [x] As Dana, two rounds run from the Improvement page. I reject the first proposal with a reason and approve the next, and approve the rest. The page follows each round as it happens
+- [x] Afterwards the rounds show the scores before and after, the verdict and the cost, and the Configuration page shows the versions and their diffs
+- [x] The service is restarted while a change waits for approval, and the round carries on
+- [x] Through Langfuse's API, each round's improver traces are in one session, and its claims are found by the round's tag
+- [x] A dispatch at 25 runs on the current version. As Marcus, a payout waiting for a sign-off can't be signed off and the settings can't be changed. As Dana, the same payout is signed off and paid
+- [x] The Supabase MCP server shows no more than 12 connections for `postgres` during a round
 
 On the default model, after another `npm run seed`. **These need credit on the OpenRouter account**, so they stay unticked until there is some:
 

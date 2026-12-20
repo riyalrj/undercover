@@ -3,13 +3,13 @@ import { Fact } from "./Fact";
 import { cost, moment, money } from "./format";
 import { Loading } from "./Loading";
 import { Mark } from "./Mark";
-import { MEASURES } from "./measures";
+import { MEASURES, movement } from "./measures";
 import { PageHeader } from "./PageHeader";
 import { Problem } from "./Problem";
 import { StageMark, VerdictMark } from "./RoundMark";
 import { ending, isOpen } from "./rounds";
 import { MARGINS, OBJECTIVES, written } from "./settings";
-import type { Review, Round } from "./types";
+import type { Review, Round, RoundSettings } from "./types";
 
 const VersionLink = ({ version }: Readonly<{ version: number }>) => (
   <a href={`#/configuration/${String(version)}`}>Version {version}</a>
@@ -19,7 +19,8 @@ function Facts({ round }: Readonly<{ round: Round }>) {
   const { recipe_version, ended_at } = round;
   const recipe = String(recipe_version);
   return (
-    <section className="panel" aria-label="About this round">
+    <section className="panel run" aria-label="About this round">
+      {!isOpen(round) && <p>{ending(round)}</p>}
       <dl className="facts">
         <Fact name="Stage" value={<StageMark stage={round.stage} />} />
         <Fact
@@ -42,6 +43,23 @@ function Facts({ round }: Readonly<{ round: Round }>) {
   );
 }
 
+/** What our rule allows a measure, in small text beside how far it moved. */
+function Margin({
+  settings,
+  measure,
+}: Readonly<{ settings: RoundSettings; measure: string }>) {
+  const margin = MARGINS.find((each) => each.measure === measure);
+  if (!margin) return null;
+  const [noise, tolerance] = margin.fields.map((field) =>
+    written(settings, field),
+  );
+  return (
+    <span className="note">
+      Noise {noise}, tolerance {tolerance}
+    </span>
+  );
+}
+
 /** The version that a round tried, with its held-out scores beside the old ones. */
 function Tried({
   round,
@@ -53,8 +71,8 @@ function Tried({
       <h2 id="tried">
         <VersionLink version={version} />
       </h2>
-      <p className="reason">{round.reason}</p>
       <dl className="facts">
+        <Fact name="The improver's reason" value={round.reason} />
         <Fact
           name="Verdict"
           value={kept === null ? "Not yet" : <VerdictMark kept={kept} />}
@@ -75,6 +93,9 @@ function Tried({
               <th scope="col" className="amount">
                 Version {version}
               </th>
+              <th scope="col" className="amount">
+                Change
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -84,6 +105,10 @@ function Tried({
                 <td className="amount">{write(before)}</td>
                 <td className="amount">
                   {after ? write(after) : "Not evaluated"}
+                </td>
+                <td className="amount">
+                  {after && movement(name, before, after)}
+                  <Margin settings={round.settings} measure={name} />
                 </td>
               </tr>
             ))}
@@ -100,8 +125,8 @@ export function Reviews({ reviews }: Readonly<{ reviews: Review[] }>) {
     <section className="panel" aria-labelledby="reviews">
       <h2 id="reviews">What handlers decided</h2>
       <ul className="reviews">
-        {reviews.map((review) => (
-          <li key={review.reviewed_at}>
+        {reviews.map((review, place) => (
+          <li key={`${String(place)} ${review.reviewed_at}`}>
             <p>
               <Mark
                 color={
@@ -116,7 +141,9 @@ export function Reviews({ reviews }: Readonly<{ reviews: Review[] }>) {
               </span>
             </p>
             <div>
-              <p>{review.proposed_reason}</p>
+              <p>
+                <strong>The improver:</strong> {review.proposed_reason}
+              </p>
               {review.reason && (
                 <p>
                   <strong>{review.handler_name}:</strong> {review.reason}
@@ -180,10 +207,8 @@ export function RoundPage({ id }: Readonly<{ id: string }>) {
   return (
     <>
       <title>{`Round ${id} | UnderCover`}</title>
-      <PageHeader title={`Round ${id}`}>
-        {round && !isOpen(round)
-          ? ending(round)
-          : "What the improver tried in this round, and what came of it."}
+      <PageHeader title={`Round ${id}`} back={["#/improvement", "All rounds"]}>
+        What the improver tried in this round, and what came of it.
       </PageHeader>
       <Problem message={error} />
       {!round && !error && <Loading />}

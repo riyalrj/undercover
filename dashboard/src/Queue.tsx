@@ -1,5 +1,7 @@
 import { listClaims, useApi } from "./api";
 import { DECISION_LABELS, STATUS_LABELS, label, money } from "./format";
+import { Loading } from "./Loading";
+import { PageHeader } from "./PageHeader";
 import { Problem } from "./Problem";
 import { RunPanel } from "./RunPanel";
 import { StatusMark } from "./StatusMark";
@@ -62,8 +64,12 @@ export function Queue() {
   return (
     <>
       <title>Claims queue | UnderCover</title>
-      <h1>Claims queue</h1>
+      <PageHeader title="Claims queue">
+        Every claim that came in, oldest first. Start a dispatch to have the
+        agent work them, and open a claim to see its decision or sign it off.
+      </PageHeader>
       <Problem message={error} />
+      {!claims && !error && <Loading />}
       <RunPanel />
       {claims && (
         <>

@@ -14,7 +14,7 @@ import { Loading } from "./Loading";
 import { MEASURES } from "./measures";
 import { PageHeader } from "./PageHeader";
 import { Problem } from "./Problem";
-import type { Configuration, ConfigurationSummary } from "./types";
+import type { Configuration, ConfigurationSummary, Scores } from "./types";
 import { VersionMark } from "./VersionMark";
 
 const pageOf = (version: number) => `#/configuration/${String(version)}`;
@@ -34,20 +34,30 @@ function Instructions({ version }: Readonly<{ version: Configuration }>) {
 }
 
 function Facts({ version }: Readonly<{ version: ConfigurationSummary }>) {
-  const { approved_by, held_out } = version;
+  const { approved_by } = version;
   return (
     <dl className="facts">
+      <Fact name="Reason" value={version.reason} />
       <Fact name="Status" value={<VersionMark status={version.status} />} />
       <Fact name="Model" value={version.model} />
       <Fact name="Reasoning effort" value={version.reasoning_effort} />
       <Fact name="Proposed by" value={version.proposed_by} />
       {approved_by && <Fact name="Approved by" value={approved_by} />}
       <Fact name="Made" value={moment(version.created_at)} />
-      {held_out &&
-        MEASURES.map(([name, write]) => (
-          <Fact key={name} name={`Held-out: ${name}`} value={write(held_out)} />
-        ))}
     </dl>
+  );
+}
+
+function HeldOut({ scores }: Readonly<{ scores: Scores }>) {
+  return (
+    <div>
+      <h3>Held-out scores, averaged over its evaluations</h3>
+      <dl className="facts spaced">
+        {MEASURES.map(([name, write]) => (
+          <Fact key={name} name={name} value={write(scores)} />
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -77,7 +87,7 @@ function Versions({
             <tr key={version.version}>
               <th scope="row">
                 <a href={pageOf(version.version)}>Version {version.version}</a>
-                <span className="note">{moment(version.created_at)}</span>
+                <span className="note when">{moment(version.created_at)}</span>
               </th>
               <td data-label="Status">
                 <VersionMark status={version.status} />
@@ -87,12 +97,18 @@ function Versions({
               </td>
               <td className="summary">{version.reason}</td>
               <td className="amount" data-label="Held-out accuracy">
-                {version.held_out && percent(version.held_out.accuracy)}
+                {version.held_out
+                  ? percent(version.held_out.accuracy)
+                  : "Not evaluated"}
               </td>
               <td className="amount" data-label="Held-out grade">
-                {version.held_out && averageGrade(version.held_out.grade)}
+                {version.held_out
+                  ? averageGrade(version.held_out.grade)
+                  : "Not evaluated"}
               </td>
-              <td data-label="Approved by">{version.approved_by}</td>
+              <td className="when" data-label="Approved by">
+                {version.approved_by}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -149,7 +165,7 @@ function Changes({
   before,
 }: Readonly<{ version: Configuration; before: ConfigurationSummary }>) {
   return (
-    <section className="panel" aria-label="What it changed">
+    <section className="panel run" aria-label="What it changed">
       <h2>What it changed from version {before.version}</h2>
       <dl className="facts">
         <Change name="Model" before={before.model} after={version.model} />
@@ -159,8 +175,10 @@ function Changes({
           after={version.reasoning_effort}
         />
       </dl>
-      <h3>The instructions</h3>
-      <Diff lines={version.changes} />
+      <div>
+        <h3>The instructions</h3>
+        <Diff lines={version.changes} />
+      </div>
     </section>
   );
 }
@@ -171,17 +189,20 @@ export function VersionPage({ id }: Readonly<{ id: string }>) {
   return (
     <>
       <title>{`Version ${id} | UnderCover`}</title>
-      <PageHeader title={`Version ${id}`}>
-        {version
-          ? version.reason
-          : "A version of the claim agent's configuration."}
+      <PageHeader
+        title={`Version ${id}`}
+        back={["#/configuration", "All versions"]}
+      >
+        A version of the claim agent&apos;s configuration: its instructions, its
+        model and its reasoning effort.
       </PageHeader>
       <Problem message={error} />
       {!version && !error && <Loading />}
       {version && (
         <>
-          <section className="panel" aria-label="About this version">
+          <section className="panel run" aria-label="About this version">
             <Facts version={version} />
+            {version.held_out && <HeldOut scores={version.held_out} />}
           </section>
           {version.before && (
             <Changes version={version} before={version.before} />

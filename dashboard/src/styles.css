@@ -137,6 +137,16 @@ main {
   gap: 0.5rem;
 }
 
+.back {
+  justify-self: start;
+  font-weight: 500;
+}
+
+/* A heading belongs to the panel under it. */
+main > h2 {
+  margin: 0.75rem 0 -0.5rem;
+}
+
 .sign-in {
   max-width: 28rem;
   padding-top: 12vh;
@@ -233,6 +243,11 @@ h2 + .lead {
   border-radius: 3px;
 }
 
+/* A whole sentence beside a mark, such as how far an evaluation is */
+.scoreboard .status {
+  white-space: normal;
+}
+
 .status .mark {
   margin-right: 0.5rem;
   vertical-align: -0.15rem;
@@ -276,7 +291,7 @@ h2 + .lead {
 
 @keyframes working {
   to {
-    opacity: 0.35;
+    opacity: 0.7;
   }
 }
 
@@ -466,19 +481,18 @@ tbody th {
   position: relative;
 }
 
-.queue a {
-  color: inherit;
-  text-decoration: none;
-}
-
 .queue a::after {
   position: absolute;
   inset: 0;
   content: "";
 }
 
-.queue tbody tr:hover > * {
+.queue tbody tr:nth-child(odd) > * {
   background: var(--tint);
+}
+
+.queue tbody tr:hover > * {
+  background: color-mix(in srgb, var(--tint), var(--ink) 8%);
 }
 
 @media (max-width: 60rem) {
@@ -490,6 +504,11 @@ tbody th {
     display: grid;
     grid-template-columns: 1fr auto;
     padding: 0.5rem 0;
+    border-radius: 8px;
+  }
+
+  .queue tbody tr:nth-child(odd) {
+    background: var(--tint);
   }
 
   .queue tbody tr > * {
@@ -522,8 +541,13 @@ tbody th {
   font: 0.875rem/1.5 var(--sans);
 }
 
-.rows th .note {
+.rows .when {
   white-space: nowrap;
+}
+
+.note.mono {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
 }
 
 .scoreboard a,
@@ -533,7 +557,7 @@ tbody th {
 
 .evaluated .mono,
 .evaluated .grade,
-.rows .amount {
+.rows td.amount {
   white-space: nowrap;
 }
 
@@ -940,10 +964,16 @@ tbody th {
 }
 
 .number input {
-  width: 7rem;
+  width: 8rem;
   font-family: var(--mono);
   text-align: right;
   appearance: textfield;
+}
+
+/* Chromium keeps room for the arrows even when they're hidden, over the digits. */
+.number input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
 }
 
 .number .unit {
@@ -952,6 +982,30 @@ tbody th {
 
 .margins {
   max-width: 48rem;
+}
+
+@media (max-width: 45rem) {
+  .wide th,
+  .wide td {
+    padding-inline: 0.35rem;
+  }
+
+  .models th[scope="row"] {
+    overflow-wrap: anywhere;
+  }
+
+  .margins .number {
+    flex-wrap: wrap;
+  }
+
+  .margins .number input {
+    width: 5rem;
+    padding-inline: 0.5rem;
+  }
+
+  .margins .number .unit {
+    width: 5rem;
+  }
 }
 
 .save {
@@ -1010,8 +1064,9 @@ dialog {
   color: var(--ink);
 }
 
+/* In dark mode, a black dialog over a black panel needs more between them. */
 dialog::backdrop {
-  background: rgb(4 35 46 / 0.55);
+  background: light-dark(rgb(4 35 46 / 0.55), rgb(4 35 46 / 0.85));
 }
 
 dialog form {
@@ -1169,12 +1224,25 @@ button:hover {
 }
 
 .quiet {
-  background: none;
+  background: var(--tint);
   color: var(--link);
 }
 
 .quiet:hover {
-  background: var(--tint);
+  background: color-mix(in srgb, var(--tint), var(--ink) 8%);
+}
+
+.signed-in .quiet:not(:hover) {
+  background: none;
+}
+
+.danger {
+  background: #b01f45;
+  color: #ffffff;
+}
+
+.danger:hover {
+  background: #8f1837;
 }
 
 button:disabled {

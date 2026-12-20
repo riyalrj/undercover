@@ -8,7 +8,9 @@ import {
   money,
   setName,
 } from "./format";
+import { Loading } from "./Loading";
 import { MEASURES, shortfall } from "./measures";
+import { PageHeader } from "./PageHeader";
 import { Problem } from "./Problem";
 import { StatusMark } from "./StatusMark";
 import type { ClaimGrade, Decision, EvaluatedClaim, Evaluation } from "./types";
@@ -189,19 +191,24 @@ export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
     id: runId,
     live: true,
   });
-  const note =
-    evaluation && (STATES[evaluation.status] ?? shortfall(evaluation));
+  const claims =
+    evaluation && `: ${setName(evaluation.claim_set, evaluation.tiny)}`;
+  const state = evaluation && STATES[evaluation.status];
+  const warning = evaluation && shortfall(evaluation);
   return (
     <>
       <title>{`Evaluation ${runId} | UnderCover`}</title>
+      <PageHeader title={`Evaluation ${runId}${claims ?? ""}`}>
+        Each claim that the agent worked, with its decision beside the one our
+        handler made.
+      </PageHeader>
       <Problem message={error} />
+      {!evaluation && !error && <Loading />}
       {evaluation && (
         <>
-          <h1>
-            Evaluation {runId}: {setName(evaluation.claim_set, evaluation.tiny)}
-          </h1>
           <section className="panel run" aria-label="Scores">
-            {note && <p>{note}</p>}
+            {state && <p>{state}</p>}
+            {warning && <p className="problem">{warning}</p>}
             <Facts evaluation={evaluation} />
           </section>
           <Claims

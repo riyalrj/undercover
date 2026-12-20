@@ -68,6 +68,7 @@ function Reject({
     <Dialog
       title={`Reject this ${kind}?`}
       action="Reject"
+      danger
       onConfirm={reject}
       onClose={onClose}
     >

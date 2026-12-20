@@ -57,10 +57,10 @@ it("shows every setting in the units a handler would use", async () => {
   await open();
   const fields = screen.getAllByRole<HTMLInputElement>("spinbutton");
   expect(fields.map(({ name, value }) => [name, value])).toEqual([
-    ["payout_approval_limit", "1000"],
+    ["payout_approval_limit", "1000.00"],
     ["objectives.accuracy", "60"],
-    ["objectives.grade", "1"],
-    ["round_spending_limit", "0.5"],
+    ["objectives.grade", "1.00"],
+    ["round_spending_limit", "0.50"],
     ["agents", "25"],
     ["noise.accuracy", "10"],
     ["tolerance.accuracy", "10"],
@@ -89,13 +89,13 @@ it("asks before it saves a change, and says what will change", async () => {
   const report = vi.spyOn(console, "error");
   const { replies, backend } = await open();
   type(/Approval limit/, "500");
-  type(/Least accuracy/, "65");
+  type(/least accuracy/, "65");
   await press("Save changes");
   const dialog = screen.getByRole("dialog");
   const changes = [...dialog.querySelectorAll("dl > div")];
   expect(changes.map((change) => change.textContent)).toEqual([
     "Approval limit$1,000.00 to $500.00",
-    "Least accuracy60% to 65%",
+    "Objective: least accuracy60% to 65%",
   ]);
   expect(backend).not.toHaveBeenCalledWith(
     "/api/settings",
@@ -126,7 +126,7 @@ it("asks before it saves a change, and says what will change", async () => {
   });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByText(/Last changed by Dana Whitfield/)).toBeDefined();
-  expect(field(/Approval limit/).value).toBe("500");
+  expect(field(/Approval limit/).value).toBe("500.00");
   expect(report).not.toHaveBeenCalled();
 });
 

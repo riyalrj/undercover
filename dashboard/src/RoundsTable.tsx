@@ -6,7 +6,7 @@ import type { RoundSummary, Scores } from "./types";
 const HEADINGS = [
   "Round",
   "Version tried",
-  "What it changed",
+  "Reason",
   "Accuracy",
   "Grade",
   "Verdict",
@@ -28,6 +28,7 @@ function Score({
   return (
     <td className="amount" data-label={name}>
       {after && write(after)}
+      {!after && round.version !== null && !isOpen(round) && "Not evaluated"}
       {before && after && (
         <span className="note mono">from {write(before)}</span>
       )}
@@ -51,7 +52,7 @@ function Row({ round }: Readonly<{ round: RoundSummary }>) {
     <tr>
       <th scope="row">
         <a href={`#/rounds/${String(round_id)}`}>Round {round_id}</a>
-        <span className="note">{moment(round.started_at)}</span>
+        <span className="note when">{moment(round.started_at)}</span>
         <span className="note">
           <StageMark stage={round.stage} />
         </span>
